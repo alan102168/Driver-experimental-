@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# Pushes can arrive rapidly while macOS runners are queued. Keep only the
+# newest validation run for this branch; never spend runner time on stale SHAs.
+concurrency:
+  group: validate-rtx3050-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   portable-tests:
     runs-on: ubuntu-latest
