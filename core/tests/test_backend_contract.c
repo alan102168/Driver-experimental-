@@ -163,6 +163,9 @@ f_wait(nvmtl_backend_submission *s, uint64_t timeout_ns)
     if (!s) return NVMTL_BACKEND_INVALID_ARGUMENT;
     if (s->state == FAKE_DEVICE_LOST) return NVMTL_BACKEND_DEVICE_LOST;
     if (s->state != FAKE_COMPLETE) return NVMTL_BACKEND_TIMEOUT;
+    /* A later submission cannot retire ahead of an earlier queue sequence. */
+    if (s->sequence > s->queue->completed + 1)
+        return NVMTL_BACKEND_TIMEOUT;
     if (s->sequence > s->queue->completed)
         s->queue->completed = s->sequence;
     return NVMTL_BACKEND_OK;
@@ -249,10 +252,12 @@ int main(void)
     assert(ops.submission_wait(second, 0) == NVMTL_BACKEND_TIMEOUT);
 
     /* Completion is controlled by the fake scheduler, not by queue_submit. */
+    second->state = FAKE_COMPLETE;
+    assert(ops.submission_wait(second, 1000000) == NVMTL_BACKEND_TIMEOUT);
+    assert(queue->completed == 0);
     first->state = FAKE_COMPLETE;
     assert(ops.submission_wait(first, 1000000) == NVMTL_BACKEND_OK);
     assert(queue->completed == 1);
-    second->state = FAKE_COMPLETE;
     assert(ops.submission_wait(second, 1000000) == NVMTL_BACKEND_OK);
     assert(queue->completed == 2);
 
