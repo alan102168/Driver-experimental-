@@ -56,6 +56,16 @@ jobs:
           c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I core/include \
             core/tests/test_backend_header_cpp.cpp -o /tmp/test_backend_header_cpp
           /tmp/test_backend_header_cpp
+      - name: Validate typed command stream
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -I core/include \
+            core/tests/test_command_stream.c -o /tmp/test_command_stream
+          /tmp/test_command_stream
+      - name: Validate typed command stream with sanitizers
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I core/include core/tests/test_command_stream.c -o /tmp/test_command_stream_sanitized
+          /tmp/test_command_stream_sanitized
 
   component-build-smoke:
     runs-on: macos-26
