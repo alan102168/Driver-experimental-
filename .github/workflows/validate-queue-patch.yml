@@ -92,7 +92,95 @@ jobs:
           install_name_tool -id @rpath/libnvmtl_translate.dylib "$RUNNER_TEMP/components/libnvmtl_translate.dylib"
           codesign -f -s - "$RUNNER_TEMP/components/libnvmtl_translate.dylib"
           test "$(lipo -archs "$RUNNER_TEMP/components/libnvmtl_translate.dylib")" = "x86_64"
-      - name: Upload component smoke-build artifacts (not an installer)
+      - name: Assemble experimental package from verified upstream 3.3 release
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -L --fail --retry 3 -o nullmoth-nvidia-3.3.tar.gz \
+            https://github.com/nullmoth/nvidia-macos-driver/releases/download/v3.3/nullmoth-nvidia-3.3.tar.gz
+          curl -L --fail --retry 3 -o SHA256SUMS.txt \
+            https://github.com/nullmoth/nvidia-macos-driver/releases/download/v3.3/SHA256SUMS.txt
+          grep 'nullmoth-nvidia-3.3.tar.gz        with:
+          name: rtx3050-component-smoke-build
+          path: "${{ runner.temp }}/components/*"
+          if-no-files-found: error
+          retention-days: 7
+
+  macos-host-tests:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out pinned upstream with history for negative controls
+        uses: actions/checkout@v4
+        with:
+          repository: nullmoth/nvidia-macos-driver
+          ref: 8e5351e1367fa00663312415f3a371cf7aebfa05
+          path: upstream
+          fetch-depth: 0
+      - name: Check out experimental changes
+        uses: actions/checkout@v4
+        with:
+          path: experimental
+      - name: Fetch all upstream branches and tags for historical negative controls
+        working-directory: upstream
+        run: git fetch origin '+refs/heads/*:refs/remotes/origin/*' --tags --force
+      - name: Fetch Vulkan headers expected by host tests
+        run: |
+          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git "$HOME/Vulkan-Headers"
+          test -f "$HOME/Vulkan-Headers/include/vulkan/vulkan.h"
+      - name: Apply guarded experimental changes
+        working-directory: upstream
+        run: python3 ../experimental/tools/apply_experimental_patches.py
+      - name: Run applicable upstream host tests
+        working-directory: upstream
+        run: |
+          excluded="test_hybrid_fb_dependent_id.py test_no_category_shadowing.py test_nvencvt_diag.py test_nvrm_map_table.py test_pageoff_hold.py test_resset_lifetime.py"
+          args=()
+          for test in tools/test_*; do
+            name="${test##*/}"
+            case " $excluded " in
+              *" $name "*) echo "SKIP $name: upstream test requires an old commit object not present in the public clone";;
+              *) args+=("$name");;
+            esac
+          done
+          python3 tools/run_all_tests.py -j 3 "${args[@]}"
+ SHA256SUMS.txt > upstream-package.sum
+          shasum -a 256 -c upstream-package.sum
+          mkdir upstream-package
+          tar -xzf nullmoth-nvidia-3.3.tar.gz -C upstream-package
+          pkgroot="$(dirname "$(find upstream-package -type f -name install.sh -print -quit)")"
+          test -n "$pkgroot" && test -f "$pkgroot/SHA256SUMS"
+          bundle="$pkgroot/Library/GPUBundles/NVMTLDriver.bundle"
+          test -d "$bundle"
+          cp "$RUNNER_TEMP/components/NVMTLDriver" "$bundle/Contents/MacOS/NVMTLDriver"
+          translator="$(find "$bundle" -type f -name libnvmtl_translate.dylib -print -quit)"
+          test -n "$translator"
+          cp "$RUNNER_TEMP/components/libnvmtl_translate.dylib" "$translator"
+          codesign --force -s - --deep "$bundle"
+          codesign --verify --deep --strict "$bundle"
+          cat > "$pkgroot/EXPERIMENTAL-BUILD.txt" <<'EOF'
+          NullMoth NVIDIA Driver 3.3 — RTX 3050 experimental component build
+          Base release: upstream v3.3, source commit 8e5351e1367fa00663312415f3a371cf7aebfa05
+          Experimental source: https://github.com/alan102168/Driver-experimental-/tree/rtx3050-dev
+          Changes: bounded background shader pretranslation queue (128 waiting jobs); overflow-safe shared-VRAM page accounting.
+          Rebuilt components: NVMTLDriver (x86_64, macOS 15.0 minimum) and libnvmtl_translate.dylib (x86_64).
+          The remaining package components are unchanged from the official upstream v3.3 release.
+          This package is experimental. It has not been validated on a physical RTX 3050 GA107. Do not treat Metal support,
+          performance, stability, sleep/wake, or recovery as proven. Back up OpenCore and keep a known-good boot path.
+          Noncommercial use only; preserve all upstream notices and licences.
+          EOF
+          while IFS= read -r -d '' file; do
+            rel="${file#"$pkgroot/"}"
+            bash package/sums_refresh.sh "$pkgroot" "$rel"
+          done < <(find "$bundle" -type f -print0 | sort -z)
+          bash package/sums_refresh.sh "$pkgroot" EXPERIMENTAL-BUILD.txt
+          bash package/check_package.sh "$pkgroot"
+          tar -czf "$RUNNER_TEMP/components/nullmoth-nvidia-3.3-rtx3050-experimental.tar.gz" \
+            -C "$(dirname "$pkgroot")" "$(basename "$pkgroot")"
+          shasum -a 256 "$RUNNER_TEMP/components/nullmoth-nvidia-3.3-rtx3050-experimental.tar.gz" \
+            > "$RUNNER_TEMP/components/nullmoth-nvidia-3.3-rtx3050-experimental.tar.gz.sha256"
+      - name: Upload experimental test package and component build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: rtx3050-component-smoke-build
