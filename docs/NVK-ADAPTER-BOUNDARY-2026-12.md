@@ -106,3 +106,27 @@ This work does not reverse-engineer undocumented NVIDIA firmware interfaces,
 modify firmware, patch OpenCore, change BIOS settings, or claim native CUDA,
 DLSS, hardware ray tracing, NVENC/NVDEC, or Metal acceleration. Those require
 separate evidence and hardware validation.
+
+## Preliminary lexical access inventory
+
+A read-only scan of the pinned plugin sources counted direct field-token
+occurrences using the patterns `->_b`/`._b`, `-> _shadow` (without the
+space in the actual scan), `-> _i`, `-> _q`, and `-> _p`, plus NVK API/type
+names. These are lexical counts, not a manually classified call graph; some
+matches may belong to other structs. They show why a full source inventory is
+required before changing layouts.
+
+| Pinned source file | `_b` | `_shadow` | `_i` | `_q` | `_p` | `nvmtl_vk_*` tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| `NVMTLObjects.m` | 220 | 27 | 77 | 14 | 62 | 386 |
+| `NVMTLDevice.m` | 11 | 10 | 18 | 6 | 7 | 125 |
+| `NVMTLDevice_contract.m` | 12 | 13 | 0 | 0 | 0 | 11 |
+| `NVMTLEmbedded.m` | 5 | 0 | 8 | 0 | 0 | 17 |
+| `NVMTLEventSync.m` | 0 | 1 | 0 | 1 | 0 | 23 |
+| `NVMTLMetal4.m` | 3 | 0 | 0 | 0 | 0 | 1 |
+| `NVMTLSassResolve.m` | 17 | 0 | 0 | 0 | 0 | 5 |
+
+The counts were taken from source files at the pinned upstream commit. They are
+not runtime measurements and do not establish how often a path executes.
+Before Phase B, classify each buffer field access by ownership, mapping,
+staging, aliasing, synchronization, and retirement responsibility.
