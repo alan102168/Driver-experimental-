@@ -4,8 +4,8 @@ This directory starts the isolated backend boundary described in the architectur
 
 ## Current contents
 
-- include/nvmtl_backend.h: C ABI v1, opaque device/queue/buffer/submission handles, explicit status codes, size/versioned descriptors and a backend operation table.
-- tests/test_backend_contract.c: deterministic fake backend exercising interface validation, capability reporting, basic resource lifetime, submission completion and error reporting.
+- include/nvmtl_backend.h: C ABI v1, opaque device/queue/buffer/image/submission handles, explicit status codes, size/versioned descriptors and a backend operation table.
+- tests/test_backend_contract.c: deterministic fake backend exercising interface validation, capability reporting, buffer/image lifetime, submission completion and error reporting.
 
 ## Important status
 
@@ -22,7 +22,7 @@ No capability bit is asserted by the fake backend. The PCI ID and 6 GiB value in
 5. Add an NVK adapter only after its behavior can be compared with the current upstream implementation using deterministic tests.
 6. Never mark RT, Tensor/NGX, video, or other features available based on hardware family alone. Populate capability flags only from a tested backend query on the exact GPU.
 
-Build the host test with:
+The host test was checked locally with GCC, Clang, AddressSanitizer and UndefinedBehaviorSanitizer. CI repeats the strict GCC build.\n\nBuild the host test with:
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror -pedantic -I core/include core/tests/test_backend_contract.c -o /tmp/test_backend_contract
