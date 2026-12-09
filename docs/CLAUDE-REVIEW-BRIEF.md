@@ -117,6 +117,20 @@ cannot replace production submission or resource objects yet. The next safe
 implementation step is a behavior-preserving NVK facade and a complete buffer
 field-access inventory, not a wholesale struct replacement.
 
+The fake scheduler was further tightened to reject out-of-order completion:
+a later submission may be marked complete but cannot retire while an earlier
+sequence on that queue remains pending. The test asserts this condition before
+allowing the first and then second submission to complete. The ABI header now
+documents output-handle clearing, parent/child destruction order, payload-copy
+semantics, timeout/device-loss meanings, and the fact that v1 does not define
+cross-queue synchronization or general thread safety.
+
+A preliminary lexical scan of the pinned plugin source found especially dense
+NVK coupling in `NVMTLObjects.m` (220 `_b`-field token matches, 77 `_i`,
+62 `_p`, and 386 `nvmtl_vk_*` tokens). These are source-token counts, not a
+manually classified call graph. The detailed table and extraction phases are in
+`docs/NVK-ADAPTER-BOUNDARY-2026-12.md`.
+
 ## Next engineering work for Claude
 
 1. Review the ABI and test carefully; identify missing lifecycle, concurrency, alignment, format, error and ABI-versioning cases.
