@@ -41,3 +41,24 @@ jobs:
         run: |
           cc -O1 -pthread -I plugin tools/test_cache_file.c -o /tmp/test_cache_file
           /tmp/test_cache_file
+
+  macos-host-tests:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Check out pinned upstream
+        uses: actions/checkout@v4
+        with:
+          repository: nullmoth/nvidia-macos-driver
+          ref: 8e5351e1367fa00663312415f3a371cf7aebfa05
+          path: upstream
+      - name: Check out experimental changes
+        uses: actions/checkout@v4
+        with:
+          path: experimental
+      - name: Apply guarded experimental changes
+        working-directory: upstream
+        run: python3 ../experimental/tools/apply_experimental_patches.py
+      - name: Run upstream host test suite
+        working-directory: upstream
+        run: python3 tools/run_all_tests.py -j 3
