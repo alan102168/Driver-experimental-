@@ -46,16 +46,21 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - name: Check out pinned upstream
+      - name: Check out pinned upstream with history for negative controls
         uses: actions/checkout@v4
         with:
           repository: nullmoth/nvidia-macos-driver
           ref: 8e5351e1367fa00663312415f3a371cf7aebfa05
           path: upstream
+          fetch-depth: 0
       - name: Check out experimental changes
         uses: actions/checkout@v4
         with:
           path: experimental
+      - name: Fetch Vulkan headers expected by host tests
+        run: |
+          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git "$HOME/Vulkan-Headers"
+          test -f "$HOME/Vulkan-Headers/include/vulkan/vulkan.h"
       - name: Apply guarded experimental changes
         working-directory: upstream
         run: python3 ../experimental/tools/apply_experimental_patches.py
