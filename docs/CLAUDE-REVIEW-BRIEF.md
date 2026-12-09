@@ -86,6 +86,37 @@ Before production integration, add asynchronous completion and destruction-order
 6. Add image/resource and command submission extraction only after explicit ownership, lifetime, synchronization and completion contracts exist.
 7. RT, Tensor/NGX/DLSS, NVENC/NVDEC and other optional features remain off/unclaimed until measured and verified on this exact GA107.
 
+## Engineering update — 2026-12-09
+
+The earlier CI run for commit `8e87243e95c3be1d04a1007cadcc08ebfee6c7e9`
+completed successfully across all three jobs:
+- portable tests, including the original backend contract fixture;
+- macOS 26 x86_64 Metal plugin and Rust translator component build, package
+  assembly, checksum/package validation and artifact upload;
+- applicable upstream macOS host tests.
+
+The fake backend test was then expanded in
+`core/tests/test_backend_contract.c` to cover pending asynchronous submissions,
+deterministic timeout, explicit completion, per-queue sequence ordering,
+device-loss status, invalid-output clearing, and resource-lifetime accounting.
+CI now also compiles/runs this test with AddressSanitizer and
+UndefinedBehaviorSanitizer. The follow-up workflow run for commit
+`5dc82e1a7b46526ff856efc1748a0c81c2a1a8eb` was queued at the time this brief
+was updated; do not claim it passed until its final status is inspected.
+
+New documentation:
+- `docs/BACKEND-CONTRACT-TESTS-2026-12.md` describes the test scope and limits.
+- `docs/NVK-ADAPTER-BOUNDARY-2026-12.md` maps the staged NVK extraction plan.
+
+The source audit confirms that NVMTLBuffer, NVMTLTexture, pipeline, sampler,
+acceleration-structure, command-queue and command-buffer objects embed concrete
+NVK structs and expose direct field accesses. EventSubmission also owns
+in-flight retirement, retained resources, split submissions, event ordering,
+presentation and IOSurface/WindowServer completion. The current ABI therefore
+cannot replace production submission or resource objects yet. The next safe
+implementation step is a behavior-preserving NVK facade and a complete buffer
+field-access inventory, not a wholesale struct replacement.
+
 ## Next engineering work for Claude
 
 1. Review the ABI and test carefully; identify missing lifecycle, concurrency, alignment, format, error and ABI-versioning cases.
