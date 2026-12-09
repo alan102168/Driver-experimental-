@@ -164,3 +164,12 @@ AddressSanitizer/UndefinedBehaviorSanitizer tests.
 
 These remain contract tests around a fake backend; they do not represent a
 working NVK adapter or hardware command execution.
+
+## Additional correctness fix — shared-VRAM range planner
+
+The guarded patch script now adds input validation to
+`nvmtl_swc_before_submit`: invalid state/hash, zero-sized state, missing host
+or output pointer, and `maxr < 1` return `-1` before touching the state or
+output. This closes an edge case where the first-upload path wrote `out[0]`
+even when the caller provided zero output slots. The upstream portable test
+suite is extended with zero-capacity, null-output and null-host checks.
