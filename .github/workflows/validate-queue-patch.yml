@@ -1,0 +1,38 @@
+name: Validate RTX 3050 queue patch
+
+on:
+  push:
+    branches: [rtx3050-dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out experimental work
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned NullMoth 3.3 source
+        run: |
+          git clone https://github.com/nullmoth/nvidia-macos-driver.git upstream
+          git -C upstream checkout 8e5351e1367fa00663312415f3a371cf7aebfa05
+
+      - name: Check and apply patch
+        run: |
+          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/0001-bound-pretranslate-queue.patch"
+          git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-bound-pretranslate-queue.patch"
+
+      - name: Run portable pretranslation tests
+        working-directory: upstream
+        run: |
+          cc -O1 -pthread -I plugin tools/test_pretranslate.c -o /tmp/test_pretranslate
+          /tmp/test_pretranslate
+
+      - name: Run portable cache-file tests
+        working-directory: upstream
+        run: |
+          cc -O1 -pthread -I plugin tools/test_cache_file.c -o /tmp/test_cache_file
+          /tmp/test_cache_file
