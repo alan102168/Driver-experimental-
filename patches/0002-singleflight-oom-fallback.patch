@@ -15,7 +15,7 @@ the allocation-failure case.
 
 --- a/plugin/nvmtl_pretranslate.h
 +++ b/plugin/nvmtl_pretranslate.h
-@@ -42,9 +42,17 @@
+@@ -42,9 +42,10 @@
  /* Returns 1 when the caller now owns the job for `key` (it must call publish, then retire). Returns 0 when somebody else
     owns or owned it: with wait != 0 this blocks until the result is published and *result receives a retained copy
 -   (NULL when the owner failed); with wait == 0 it returns 0 at once with *result NULL and does not wait. */
@@ -24,7 +24,7 @@ the allocation-failure case.
 +   possible, but the failure must not crash the process). */
  static inline int nvmtl_sf_begin(nvmtl_sf *s, const char *key, int wait, void **result)
  {
-@@ -53,7 +61,13 @@
+@@ -48,7 +49,10 @@
      pthread_mutex_lock(&s->mu);
      nvmtl_sf_entry *e = nvmtl_sf_find(s, key);
      if (!e) {
