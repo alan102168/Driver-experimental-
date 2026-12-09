@@ -17,6 +17,8 @@ PCI ID `10DE:2584`) e no Ryzen 7 5700.
   plugin de produção.
 - Protótipo aditivo de command stream tipado (fill/copy), com validação de
   framing, limites aritméticos e campos reservados; ainda sem execução GPU.
+- Protótipo de lifetime de recursos com retenção transacional, rollback e
+  destruição adiada até a conclusão das submissões; ainda sem GPU real.
 - Fake backend com testes de submissão assíncrona, timeout, conclusão ordenada,
   perda simulada do dispositivo e ciclo de vida de recursos.
 - CI para testes portáveis, sanitizers, testes host macOS e build de componentes
@@ -31,6 +33,7 @@ PCI ID `10DE:2584`) e no Ryzen 7 5700.
 - [Mapa de engenharia GA107](docs/GA107-ENGINEERING-MAP-2026-12.md)
 - [Limites de extração do adaptador NVK](docs/NVK-ADAPTER-BOUNDARY-2026-12.md)
 - [Protótipo de command stream tipado](docs/TYPED-COMMAND-STREAM-PROTOTYPE-2026-12.md)
+- [Protótipo de lifetime de recursos](docs/RESOURCE-LIFETIME-PROTOTYPE-2026-12.md)
 - [Contrato e testes do backend](docs/BACKEND-CONTRACT-TESTS-2026-12.md)
 - [Manifesto de proveniência](docs/SOURCE-PROVENANCE-MANIFEST-2026-12.md)
 - [Brief técnico para revisão externa](docs/CLAUDE-REVIEW-BRIEF.md)
