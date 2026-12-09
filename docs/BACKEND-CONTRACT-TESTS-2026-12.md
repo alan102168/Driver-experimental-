@@ -44,3 +44,11 @@ destroyed before a terminal completion/device-loss state. A separate C++17
 smoke test verifies that the public header remains standard-layout and usable
 from C++. CI compiles and runs that smoke test in addition to strict C11 and
 ASan/UBSan test runs.
+
+## Related upstream patch hardening
+
+The experimental shared-VRAM working-copy patch now rejects invalid range-planner
+inputs (null state/hash/host/output and a range capacity below one) before it
+touches state or writes the output array. Portable upstream tests cover zero
+capacity, null output, and null host cases. This prevents the first-upload path
+from writing `out[0]` when the caller supplied no range slots.
