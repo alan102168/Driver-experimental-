@@ -42,6 +42,64 @@ jobs:
           cc -O1 -pthread -I plugin tools/test_cache_file.c -o /tmp/test_cache_file
           /tmp/test_cache_file
 
+  component-build-smoke:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out pinned upstream
+        uses: actions/checkout@v4
+        with:
+          repository: nullmoth/nvidia-macos-driver
+          ref: 8e5351e1367fa00663312415f3a371cf7aebfa05
+          path: upstream
+      - name: Check out experimental changes
+        uses: actions/checkout@v4
+        with:
+          path: experimental
+      - name: Fetch Vulkan headers
+        run: |
+          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git "$RUNNER_TEMP/Vulkan-Headers"
+          test -f "$RUNNER_TEMP/Vulkan-Headers/include/vulkan/vulkan.h"
+      - name: Apply guarded experimental changes
+        working-directory: upstream
+        run: python3 ../experimental/tools/apply_experimental_patches.py
+      - name: Build release Metal plugin for x86_64
+        working-directory: upstream
+        run: |
+          mkdir -p "$RUNNER_TEMP/components"
+          xcrun clang -arch x86_64 -mmacosx-version-min=15.0 -bundle -fobjc-arc -O1 -DNVMTL_RELEASE=1 \
+            -Wno-protocol -Wno-incomplete-implementation -Werror=unguarded-availability-new \
+            -I plugin -I "$RUNNER_TEMP/Vulkan-Headers/include" \
+            -o "$RUNNER_TEMP/components/NVMTLDriver" \
+            plugin/NVMTLDevice.m plugin/nvmtl_dlss.c plugin/dlss/elfhost.c plugin/dlss/lnxlibc.c \
+            -framework Foundation -framework Metal -framework IOSurface -framework IOKit \
+            -framework CoreFoundation -framework MetalFX -liconv
+          test "$(vtool -show-build "$RUNNER_TEMP/components/NVMTLDriver" | awk '/minos/{print $2; exit}')" = "15.0"
+          strings -a "$RUNNER_TEMP/components/NVMTLDriver" > "$RUNNER_TEMP/plugin-strings.txt"
+          grep -q 'NVMTL_FLAVOR=release' "$RUNNER_TEMP/plugin-strings.txt"
+          ! grep -q 'NVMTL_FLAVOR=dev' "$RUNNER_TEMP/plugin-strings.txt"
+          ! grep -Eq 'nvmtl-dump-request|nvmtl-trace-request|nvmtl-noseed-request|nvmtl-passtime-request' "$RUNNER_TEMP/plugin-strings.txt"
+      - name: Build x86_64 shader translator
+        working-directory: upstream
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal --target x86_64-apple-darwin
+          cargo +1.98.1 build --release --target x86_64-apple-darwin \
+            --manifest-path translator/wrapper/Cargo.toml \
+            --target-dir "$RUNNER_TEMP/xlate-target"
+          cp "$RUNNER_TEMP/xlate-target/x86_64-apple-darwin/release/libnvmtl_translate.dylib" \
+            "$RUNNER_TEMP/components/libnvmtl_translate.dylib"
+          strip -S "$RUNNER_TEMP/components/libnvmtl_translate.dylib"
+          install_name_tool -id @rpath/libnvmtl_translate.dylib "$RUNNER_TEMP/components/libnvmtl_translate.dylib"
+          codesign -f -s - "$RUNNER_TEMP/components/libnvmtl_translate.dylib"
+          test "$(lipo -archs "$RUNNER_TEMP/components/libnvmtl_translate.dylib")" = "x86_64"
+      - name: Upload component smoke-build artifacts (not an installer)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtx3050-component-smoke-build
+          path: "$RUNNER_TEMP/components/*"
+          if-no-files-found: error
+          retention-days: 7
+
   macos-host-tests:
     runs-on: macos-26
     timeout-minutes: 45
