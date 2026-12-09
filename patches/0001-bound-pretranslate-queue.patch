@@ -14,14 +14,21 @@ is not modified.
 
 --- a/plugin/nvmtl_pretranslate.h
 +++ b/plugin/nvmtl_pretranslate.h
-@@ -93,5 +93,6 @@
+@@ -93,6 +93,7 @@
  /* ---- the bounded pool ---- */
  typedef struct nvmtl_job { void (*fn)(void *); void *ctx; struct nvmtl_job *next; } nvmtl_job;
 +#define NVMTL_POOL_MAX_QUEUED 128
  typedef struct {
      pthread_mutex_t mu; pthread_cond_t work, idle;
      nvmtl_job *head, *tail; int max, started, running, queued; int background_qos;
-@@ -132,1 +133,9 @@
+ } nvmtl_pool;
+ 
+@@ -127,7 +128,15 @@
+ /* Threads start on demand, never more than max. Jobs run in the order submitted. */
+ static inline int nvmtl_pool_submit(nvmtl_pool *p, void (*fn)(void *), void *ctx)
+ {
+     nvmtl_job *j = calloc(1, sizeof *j); if (!j) return -1;
+     j->fn = fn; j->ctx = ctx;
      pthread_mutex_lock(&p->mu);
 +    /* Pretranslation is opportunistic: fall back to on-demand compilation
 +       rather than allowing an unbounded waiting backlog. */
@@ -30,9 +37,12 @@ is not modified.
 +        free(j);
 +        return -1;
 +    }
+     if (p->tail) p->tail->next = j; else p->head = j;
+ 
 --- a/tools/test_pretranslate.c
 +++ b/tools/test_pretranslate.c
-@@ -84,5 +84,19 @@
+@@ -82,6 +82,20 @@
+     static nvmtl_pool p2; nvmtl_pool_init(&p2, 2, 1);
      for (int i = 0; i < 50; i++) nvmtl_pool_submit(&p2, bg_job, (void *)(intptr_t)(i % 5));
      nvmtl_pool_drain(&p2);
      arm("the pool starts at most two threads for fifty jobs", p2.started == 2);
@@ -49,6 +59,7 @@ is not modified.
 +    p3.tail = NULL; p3.queued = 0;
 +    pthread_cond_destroy(&p3.work); pthread_cond_destroy(&p3.idle);
 +    pthread_mutex_destroy(&p3.mu);
-     printf("%s (%d failed)\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);
+     printf("%s (%d failed)
+", fails ? "FAILED" : "ALL ARMS HOLD", fails);
      return fails != 0;
  }
