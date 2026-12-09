@@ -40,6 +40,11 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror -pedantic -I core/include core/tests/test_backend_contract.c -o /tmp/test_backend_contract
           /tmp/test_backend_contract
+      - name: Run backend contract tests with address and undefined-behavior sanitizers
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I core/include core/tests/test_backend_contract.c -o /tmp/test_backend_contract_sanitized
+          /tmp/test_backend_contract_sanitized
 
   component-build-smoke:
     runs-on: macos-26
