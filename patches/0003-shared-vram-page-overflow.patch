@@ -13,7 +13,7 @@ a buffer of that size.
 
 --- a/plugin/nvmtl_shared_wc.h
 +++ b/plugin/nvmtl_shared_wc.h
-@@ -49,13 +49,17 @@
+@@ -48,14 +48,16 @@
      memset(s, 0, sizeof *s);
      if (!size) return -1;
 -    s->size = size; s->pages = (size + NVMTL_SWC_PAGE - 1) / NVMTL_SWC_PAGE;
@@ -32,7 +32,7 @@ a buffer of that size.
  }
 --- a/tools/test_shared_wc.c
 +++ b/tools/test_shared_wc.c
-@@ -22,6 +22,15 @@
+@@ -28,4 +28,13 @@
      ARM("a zero-length buffer is refused", nvmtl_swc_init(&s, 0) != 0);
      ARM("a buffer of ten and a bit pages has eleven page hashes", nvmtl_swc_init(&s, N) == 0 && s.pages == 11);
 +    {
