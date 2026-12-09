@@ -66,6 +66,25 @@ typedef struct nvmtl_backend_image_desc {
     uint32_t usage_flags;
 } nvmtl_backend_image_desc;
 
+/*
+ * Handle and synchronization contract:
+ * - create/submit functions set a supplied output handle to NULL before doing
+ *   work; on success they return a live handle, and on failure no handle.
+ * - device_destroy is called only after all buffers, images, queues and
+ *   submissions created from that device have been destroyed.
+ * - queue_destroy is called only after all submissions created from that
+ *   queue have been destroyed.
+ * - queue_submit consumes/copies all command bytes before returning. The
+ *   caller may reuse its payload immediately after the call.
+ * - submission_wait returns OK only after completion, TIMEOUT if the wait
+ *   expires first, and DEVICE_LOST when execution can no longer be trusted.
+ * - submission_destroy releases the submission handle; it is not a substitute
+ *   for waiting for completion or retaining resources used by the GPU.
+ *
+ * This v1 contract does not yet define cross-queue synchronization or general
+ * thread safety. Callers must externally serialize operations on a given
+ * handle until a later ABI version defines stronger guarantees.
+ */
 typedef struct nvmtl_backend_ops {
     uint32_t struct_size;
     uint32_t abi_version;
