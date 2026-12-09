@@ -1,32 +1,32 @@
 From: Driver Experimental
-Subject: [EXPERIMENTAL] Bound the optional shader pretranslation queue
+Subject: [EXPERIMENTAL] Bound optional shader pretranslation backlog
 
-Base: nullmoth/nvidia-macos-driver
-Upstream commit: 8e5351e1367fa00663312415f3a371cf7aebfa05 (Driver 3.3)
-Target: plugin/nvmtl_pretranslate.h
+Base: nullmoth/nvidia-macos-driver (3.3 source line reviewed)
+Target: plugin/nvmtl_pretranslate.h and tools/test_pretranslate.c
 
-Candidate patch only; it is not a compiled driver binary. It caps waiting
-background jobs at 128. When full, submit returns -1; the existing caller
-releases the retained library/name and stops pretranslating the remainder
-of that library. Normal on-demand translation is unchanged.
+This patch caps only waiting background pretranslation jobs at 128.
+The worker removes a job from the queue and decrements p->queued before
+running it, under the same mutex used by submit. Thus running jobs do not
+consume the waiting-queue allowance. On saturation submit returns -1;
+the existing NVMTLLibraryLoad.m caller releases the retained library/name
+and stops pretranslating the rest of that library. On-demand compilation
+is not modified.
 
 --- a/plugin/nvmtl_pretranslate.h
 +++ b/plugin/nvmtl_pretranslate.h
-@@ -94,6 +94,7 @@
+@@ -93,6 +93,7 @@
  /* ---- the bounded pool ---- */
  typedef struct nvmtl_job { void (*fn)(void *); void *ctx; struct nvmtl_job *next; } nvmtl_job;
 +#define NVMTL_POOL_MAX_QUEUED 128
  typedef struct {
      pthread_mutex_t mu; pthread_cond_t work, idle;
      nvmtl_job *head, *tail; int max, started, running, queued; int background_qos;
-@@ -128,9 +129,16 @@
- static inline int nvmtl_pool_submit(nvmtl_pool *p, void (*fn)(void *), void *ctx)
- {
+@@ -128,6 +129,14 @@
      nvmtl_job *j = calloc(1, sizeof *j); if (!j) return -1;
      j->fn = fn; j->ctx = ctx;
      pthread_mutex_lock(&p->mu);
-+    /* Pretranslation is opportunistic. If its backlog is full, let the
-+       application compile the shader on demand instead of growing memory use. */
++    /* Pretranslation is opportunistic: fall back to on-demand compilation
++       rather than allowing an unbounded waiting backlog. */
 +    if (p->queued >= NVMTL_POOL_MAX_QUEUED) {
 +        pthread_mutex_unlock(&p->mu);
 +        free(j);
@@ -34,3 +34,27 @@ of that library. Normal on-demand translation is unchanged.
 +    }
      if (p->tail) p->tail->next = j; else p->head = j;
      p->tail = j; p->queued++;
+     if (p->started < p->max) {
+--- a/tools/test_pretranslate.c
++++ b/tools/test_pretranslate.c
+@@ -106,6 +106,23 @@
+     for (int i = 0; i < 50; i++) nvmtl_pool_submit(&p2, bg_job, (void *)(intptr_t)(i % 5));
+     nvmtl_pool_drain(&p2);
+     arm("the pool starts at most two threads for fifty jobs", p2.started == 2);
++    /* Hold the worker count at its maximum so this test can fill the
++       waiting queue deterministically without starting background threads. */
++    static nvmtl_pool p3; nvmtl_pool_init(&p3, 1, 0); p3.started = p3.max;
++    int accepted = 0;
++    for (int i = 0; i < NVMTL_POOL_MAX_QUEUED; i++)
++        if (!nvmtl_pool_submit(&p3, bg_job, (void *)(intptr_t)i)) accepted++;
++    int refused = nvmtl_pool_submit(&p3, bg_job, NULL);
++    arm("the pretranslation queue accepts exactly its configured waiting-job limit",
++        accepted == NVMTL_POOL_MAX_QUEUED && refused == -1 &&
++        p3.queued == NVMTL_POOL_MAX_QUEUED);
++    while (p3.head) { nvmtl_job *j = p3.head; p3.head = j->next; free(j); }
++    p3.tail = NULL; p3.queued = 0;
++    pthread_cond_destroy(&p3.work); pthread_cond_destroy(&p3.idle);
++    pthread_mutex_destroy(&p3.mu);
+     printf("%s (%d failed)\\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);
+     return fails != 0;
+ }
