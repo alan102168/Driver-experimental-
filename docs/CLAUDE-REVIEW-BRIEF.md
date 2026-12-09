@@ -31,7 +31,7 @@ The user currently develops on Windows 11. macOS Sequoia 15.8.3 is the intended 
 
 - User project: https://github.com/alan102168/Driver-experimental-
 - Branch: `rtx3050-dev`
-- Latest handoff baseline at this update: `3c86299017fbcb4aa8da167c58989b1bb0b787d4`
+- Implementation baseline before the handoff-only metadata commits: `3c86299017fbcb4aa8da167c58989b1bb0b787d4`
 - Architecture plan: `docs/REBUILD-ARCHITECTURE-PLAN-2026-12.md`
 - Deep source audit: `docs/DEEP-SOURCE-AUDIT-2026-12.md`
 - Audited source/provenance manifest: `docs/SOURCE-PROVENANCE-MANIFEST-2026-12.md`
