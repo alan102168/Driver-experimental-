@@ -15,7 +15,7 @@ once("plugin/nvmtl_pretranslate.h",
 "    pthread_mutex_lock(&p->mu);\n    if (p->tail) p->tail->next = j; else p->head = j;\n",
 "    pthread_mutex_lock(&p->mu);\n    /* Optional pretranslation yields to on-demand compilation when saturated. */\n    if (p->queued >= NVMTL_POOL_MAX_QUEUED) {\n        pthread_mutex_unlock(&p->mu);\n        free(j);\n        return -1;\n    }\n    if (p->tail) p->tail->next = j; else p->head = j;\n")
 once("tools/test_pretranslate.c",
-'    printf("%s (%d failed)\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);\n',
+'    printf("%s (%d failed)\\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);\n',
 "    static nvmtl_pool p3; nvmtl_pool_init(&p3, 1, 0); p3.started = p3.max;\n"
 "    int accepted = 0;\n"
 "    for (int i = 0; i < NVMTL_POOL_MAX_QUEUED; i++)\n"
@@ -25,7 +25,7 @@ once("tools/test_pretranslate.c",
 "    while (p3.head) { nvmtl_job *j = p3.head; p3.head = j->next; free(j); }\n"
 "    p3.tail = NULL; p3.queued = 0;\n"
 "    pthread_cond_destroy(&p3.work); pthread_cond_destroy(&p3.idle); pthread_mutex_destroy(&p3.mu);\n"
-'    printf("%s (%d failed)\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);\n')
+'    printf("%s (%d failed)\\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);\n')
 once("plugin/nvmtl_shared_wc.h",
 "    s->size = size; s->pages = (size + NVMTL_SWC_PAGE - 1) / NVMTL_SWC_PAGE;\n",
 "    s->size = size; s->pages = 1 + (size - 1) / NVMTL_SWC_PAGE;\n")
