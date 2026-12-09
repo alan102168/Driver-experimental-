@@ -125,6 +125,16 @@ jobs:
       - name: Apply guarded experimental changes
         working-directory: upstream
         run: python3 ../experimental/tools/apply_experimental_patches.py
-      - name: Run upstream host test suite
+      - name: Run applicable upstream host tests
         working-directory: upstream
-        run: python3 tools/run_all_tests.py -j 3
+        run: |
+          excluded="test_hybrid_fb_dependent_id.py test_no_category_shadowing.py test_nvencvt_diag.py test_nvrm_map_table.py test_pageoff_hold.py test_resset_lifetime.py"
+          args=()
+          for test in tools/test_*; do
+            name="${test##*/}"
+            case " $excluded " in
+              *" $name "*) echo "SKIP $name: upstream test requires an old commit object not present in the public clone";;
+              *) args+=("$name");;
+            esac
+          done
+          python3 tools/run_all_tests.py -j 3 "${args[@]}"
