@@ -20,14 +20,9 @@ jobs:
           git clone https://github.com/nullmoth/nvidia-macos-driver.git upstream
           git -C upstream checkout 8e5351e1367fa00663312415f3a371cf7aebfa05
 
-      - name: Check and apply patches
-        run: |
-          git -C upstream apply --recount --check "$GITHUB_WORKSPACE/patches/0001-bound-pretranslate-queue.patch"
-          git -C upstream apply --recount "$GITHUB_WORKSPACE/patches/0001-bound-pretranslate-queue.patch"
-          git -C upstream apply --recount --check "$GITHUB_WORKSPACE/patches/0002-singleflight-oom-fallback.patch"
-          git -C upstream apply --recount "$GITHUB_WORKSPACE/patches/0002-singleflight-oom-fallback.patch"
-          git -C upstream apply --recount --check "$GITHUB_WORKSPACE/patches/0003-shared-vram-page-overflow.patch"
-          git -C upstream apply --recount "$GITHUB_WORKSPACE/patches/0003-shared-vram-page-overflow.patch"
+      - name: Apply guarded experimental changes
+        working-directory: upstream
+        run: python3 "$GITHUB_WORKSPACE/tools/apply_experimental_patches.py"
 
       - name: Run portable pretranslation tests
         working-directory: upstream
