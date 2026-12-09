@@ -30,13 +30,19 @@ once("plugin/nvmtl_shared_wc.h",
 "    s->size = size; s->pages = (size + NVMTL_SWC_PAGE - 1) / NVMTL_SWC_PAGE;\n",
 "    s->size = size; s->pages = 1 + (size - 1) / NVMTL_SWC_PAGE;\n")
 once("plugin/nvmtl_shared_wc.h",
+"static inline int nvmtl_swc_before_submit(nvmtl_swc *s, const void *host, nvmtl_swc_range *out, int maxr)\n{\n    int n = 0;\n",
+"static inline int nvmtl_swc_before_submit(nvmtl_swc *s, const void *host, nvmtl_swc_range *out, int maxr)\n{\n    if (!s || !s->hash || !s->size || !s->pages || !host || !out || maxr < 1) return -1;\n    int n = 0;\n")
+once("plugin/nvmtl_shared_wc.h",
 "    size_t e = (page + 1) * (size_t)NVMTL_SWC_PAGE; return e > s->size ? s->size : e;\n",
 "    if (page >= s->pages) return s->size;\n"
 "    const size_t lo = page * (size_t)NVMTL_SWC_PAGE;\n"
 "    const size_t remaining = s->size - lo;\n"
 "    return remaining < NVMTL_SWC_PAGE ? s->size : lo + NVMTL_SWC_PAGE;\n")
 once("tools/test_shared_wc.c",
-'    ARM("a buffer of ten and a bit pages has eleven page hashes", nvmtl_swc_init(&s, N) == 0 && s.pages == 11);\n',
+'    ARM("a buffer of ten and a bit pages has eleven page hashes", nvmtl_swc_init(&s, N) == 0 && s.pages == 11);\n'
+'    ARM("zero range capacity is rejected without changing state", nvmtl_swc_before_submit(&s, host, r, 0) == -1 && !s.vram_valid);\n'
+'    ARM("a null output range is rejected", nvmtl_swc_before_submit(&s, host, NULL, 8) == -1 && !s.vram_valid);\n'
+'    ARM("a null host pointer is rejected", nvmtl_swc_before_submit(&s, NULL, r, 8) == -1 && !s.vram_valid);\n',
 '    ARM("a buffer of ten and a bit pages has eleven page hashes", nvmtl_swc_init(&s, N) == 0 && s.pages == 11);\n'
 '    ARM("the final valid page ends at the buffer size", nvmtl_swc_page_end(&s, s.pages - 1) == N);\n'
 '    ARM("an out-of-range page index is clamped to the buffer end", nvmtl_swc_page_end(&s, s.pages) == N);\n'
