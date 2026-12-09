@@ -5,19 +5,21 @@ Base: nullmoth/nvidia-macos-driver
 Upstream commit: 8e5351e1367fa00663312415f3a371cf7aebfa05 (Driver 3.3)
 Target: plugin/nvmtl_pretranslate.h
 
-This is a reviewable candidate patch, NOT a compiled driver binary.
-It caps waiting background jobs at 128. When full, submit returns -1;
-the existing caller already releases the retained library/name and stops
-pretranslating the remainder of that library. Normal on-demand translation
-is unchanged. Running jobs are not counted against the waiting-queue cap.
+Candidate patch only; it is not a compiled driver binary. It caps waiting
+background jobs at 128. When full, submit returns -1; the existing caller
+releases the retained library/name and stops pretranslating the remainder
+of that library. Normal on-demand translation is unchanged.
 
 --- a/plugin/nvmtl_pretranslate.h
 +++ b/plugin/nvmtl_pretranslate.h
-@@
+@@ -94,6 +94,7 @@
+ /* ---- the bounded pool ---- */
  typedef struct nvmtl_job { void (*fn)(void *); void *ctx; struct nvmtl_job *next; } nvmtl_job;
 +#define NVMTL_POOL_MAX_QUEUED 128
  typedef struct {
-@@
+     pthread_mutex_t mu; pthread_cond_t work, idle;
+     nvmtl_job *head, *tail; int max, started, running, queued; int background_qos;
+@@ -128,9 +129,16 @@
  static inline int nvmtl_pool_submit(nvmtl_pool *p, void (*fn)(void *), void *ctx)
  {
      nvmtl_job *j = calloc(1, sizeof *j); if (!j) return -1;
@@ -31,3 +33,4 @@ is unchanged. Running jobs are not counted against the waiting-queue cap.
 +        return -1;
 +    }
      if (p->tail) p->tail->next = j; else p->head = j;
+     p->tail = j; p->queued++;
