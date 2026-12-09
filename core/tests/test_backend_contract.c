@@ -145,6 +145,7 @@ f_submit(nvmtl_backend_queue *q, const void *bytes, size_t n,
     if (!out) return NVMTL_BACKEND_INVALID_ARGUMENT;
     *out = NULL;
     if (!q || !bytes || n == 0) return NVMTL_BACKEND_INVALID_ARGUMENT;
+    if (q->submitted == UINT64_MAX) return NVMTL_BACKEND_INTERNAL_ERROR;
     nvmtl_backend_submission *s = calloc(1, sizeof(*s));
     if (!s) return NVMTL_BACKEND_OUT_OF_MEMORY;
     s->queue = q;
@@ -174,6 +175,7 @@ f_wait(nvmtl_backend_submission *s, uint64_t timeout_ns)
 static void f_submission_destroy(nvmtl_backend_submission *s)
 {
     assert(s && s->queue);
+    assert(s->state != FAKE_PENDING);
     assert(s->queue->live_submissions > 0);
     assert(s->queue->device->live_submissions > 0);
     s->queue->live_submissions--;
@@ -234,6 +236,12 @@ int main(void)
     assert(caps.dedicated_video_memory_bytes == 6ull * 1024 * 1024 * 1024);
 
     assert(ops.buffer_create(dev, &bd, &buffer) == NVMTL_BACKEND_OK && buffer);
+    nvmtl_backend_buffer *invalid_buffer = buffer;
+    nvmtl_backend_buffer_desc invalid_buffer_desc = bd;
+    invalid_buffer_desc.size_bytes = 0;
+    assert(ops.buffer_create(dev, &invalid_buffer_desc, &invalid_buffer) ==
+           NVMTL_BACKEND_INVALID_ARGUMENT);
+    assert(invalid_buffer == NULL);
     assert(ops.image_create(dev, &idesc, &image) == NVMTL_BACKEND_OK && image);
     nvmtl_backend_image *invalid_output = image;
     nvmtl_backend_image_desc invalid_image = idesc;
@@ -243,6 +251,15 @@ int main(void)
     assert(invalid_output == NULL);
 
     assert(ops.queue_create(dev, &queue) == NVMTL_BACKEND_OK && queue);
+    nvmtl_backend_submission *invalid_queue_submit = NULL;
+    assert(ops.queue_submit(queue, command, 0, &invalid_queue_submit) ==
+           NVMTL_BACKEND_INVALID_ARGUMENT);
+    assert(invalid_queue_submit == NULL);
+    queue->submitted = UINT64_MAX;
+    assert(ops.queue_submit(queue, command, sizeof(command), &invalid_queue_submit) ==
+           NVMTL_BACKEND_INTERNAL_ERROR);
+    assert(invalid_queue_submit == NULL);
+    queue->submitted = 0;
     assert(ops.queue_submit(queue, command, sizeof(command), &first) ==
            NVMTL_BACKEND_OK && first);
     assert(ops.queue_submit(queue, command, sizeof(command), &second) ==
@@ -280,6 +297,6 @@ int main(void)
     ops.image_destroy(dev, image);
     ops.buffer_destroy(dev, buffer);
     ops.device_destroy(dev);
-    puts("backend contract: PASS (async, timeout, device-loss, lifetime)");
+    puts("backend contract: PASS (async, ordering, timeout, device-loss, lifetime, overflow)");
     return 0;
 }
