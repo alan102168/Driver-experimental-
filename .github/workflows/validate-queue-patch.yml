@@ -96,7 +96,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rtx3050-component-smoke-build
-          path: "$RUNNER_TEMP/components/*"
+          path: "${{ runner.temp }}/components/*"
           if-no-files-found: error
           retention-days: 7
 
