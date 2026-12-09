@@ -5,7 +5,8 @@ This directory starts the isolated backend boundary described in the architectur
 ## Current contents
 
 - include/nvmtl_backend.h: C ABI v1, opaque device/queue/buffer/image/submission handles, explicit status codes, size/versioned descriptors and a backend operation table.
-- tests/test_backend_contract.c: deterministic fake backend exercising interface validation, capability reporting, buffer/image lifetime, submission completion and error reporting.
+- tests/test_backend_contract.c: deterministic fake backend exercising interface validation, asynchronous submission, ordered completion, timeout/device-loss, sequence overflow, resource lifetime and error reporting.
+- tests/test_backend_header_cpp.cpp: C++17 compatibility smoke test for the public C ABI.
 
 ## Important status
 
@@ -18,9 +19,10 @@ No capability bit is asserted by the fake backend. The PCI ID and 6 GiB value in
 1. Preserve the opaque-handle boundary; do not leak Objective-C or Vulkan implementation structs through the ABI.
 2. Document which thread owns each handle and the exact destruction order.
 3. queue_submit consumes the command payload before returning; completion is separate and must only be reported by submission_wait after the backend confirms it.
-4. Add asynchronous fake-backend tests before wiring the adapter into production code.
-5. Add an NVK adapter only after its behavior can be compared with the current upstream implementation using deterministic tests.
-6. Never mark RT, Tensor/NGX, video, or other features available based on hardware family alone. Populate capability flags only from a tested backend query on the exact GPU.
+4. The v1 command payload remains backend-private and has no portable command encoding yet; do not treat v1 as a drop-in production adapter.
+5. Add asynchronous fake-backend tests before wiring the adapter into production code.
+6. Add an NVK adapter only after its behavior can be compared with the current upstream implementation using deterministic tests.
+7. Never mark RT, Tensor/NGX, video, or other features available based on hardware family alone. Populate capability flags only from a tested backend query on the exact GPU.
 
 The host test was checked locally with GCC, Clang, AddressSanitizer and UndefinedBehaviorSanitizer. CI repeats the strict GCC build.\n\nBuild the host test with:
 
