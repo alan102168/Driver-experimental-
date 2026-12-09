@@ -1,92 +1,107 @@
-# Claude review brief — RTX 3050 / GA107 user-space optimization
+# Claude engineering handoff — modular RTX 3050 Metal stack
 
-## Objective
+Updated: 2026-12-09  
+Project branch: `rtx3050-dev`
 
-Perform a source-level engineering review of NullMoth's NVIDIA macOS driver for the user's NVIDIA GeForce RTX 3050 6 GB (GA107, PCI ID 10DE:2584), then propose the safest high-value optimization plan. Do not promise performance gains without measurements on this exact GPU.
+## Mission and selected direction
 
-## User's confirmed test machine
+Design and progressively build a **new modular macOS graphics/Metal compatibility stack for the NVIDIA RTX 3050 GA107**, reusing only components whose source, license, contracts and tests have been audited.
 
-- macOS Sequoia 15.8.3 (build 24H241)
-- NullMoth driver package installed: 3.2
-- 1401 reports driver state: running
-- NVIDIA GeForce RTX 3050 GA107-A, 6 GB
-- NVIDIA Metal device visible
-- Earlier system report: Metal 3, PCIe x8, 1920x1080 at 75 Hz
-- CPU: AMD Ryzen 7 5700; motherboard: ASRock A520M-HVS; RAM: 16 GB
+The user selected:
+- architecture option 2: new architecture with selectively reused proven components;
+- all three priorities equally: compatibility, performance and stability/balance.
 
-The display proves device enumeration/Metal exposure only. No repeatable performance benchmark, sustained-load test, or full correctness certification has yet been supplied.
+Do not treat this as a request to make a few tweaks to NullMoth forever. The aim is to own the Metal-facing architecture progressively while preserving known-good backends until replacements prove themselves. Do not promise a fully native NVIDIA driver, full RTX feature support, or a 100% utilization target. GPU utilization is workload-dependent; the goal is correct hardware execution without avoidable bottlenecks.
 
-## Repositories and branches
+## Hardware and development/test environment
 
-- Upstream: https://github.com/nullmoth/nvidia-macos-driver
-- Upstream 3.2 commit: `f9e3dd03c05ad4c8d42bf33bed1134653d3529b2`
-- Upstream 3.3 commit: `8e5351e1367fa00663312415f3a371cf7aebfa05`
+Target GPU:
+- ASUS NVIDIA GeForce RTX 3050 6 GB, GA107
+- PCI ID `10DE:2584`
+- expected Ampere / SM 8.6 family (confirm from actual hardware/runtime before feature decisions)
+
+Host:
+- AMD Ryzen 7 5700, 8 cores / 16 threads
+- ASRock A520M-HVS
+- 16 GB RAM
+
+The user currently develops on Windows 11. macOS Sequoia 15.8.3 is the intended first physical validation target, with Tahoe 26 deferred until Sequoia is stable. Earlier conversations reported Sequoia 15.8.3 and NullMoth 3.2 with a visible Metal device, but the current installed macOS/EFI state is not confirmed. Treat enumeration as device exposure only, not proof of acceleration or correctness.
+
+## Repositories and pinned sources
+
 - User project: https://github.com/alan102168/Driver-experimental-
-- Work branch: `rtx3050-dev`
-- Preserve `main`; do not merge or rewrite it.
-- User project currently contains documentation only; upstream driver source has NOT been imported. Do not assume source files exist in the user repo.
+- Branch: `rtx3050-dev`
+- Latest handoff baseline at this update: `28c4a1e3e85163e0f715d5cd9ab59323db9e622f`
+- Architecture plan: `docs/REBUILD-ARCHITECTURE-PLAN-2026-12.md`
+- Deep source audit: `docs/DEEP-SOURCE-AUDIT-2026-12.md`
+- Upstream: https://github.com/nullmoth/nvidia-macos-driver
+- Pinned upstream NullMoth 3.3: `8e5351e1367fa00663312415f3a371cf7aebfa05`
 
-## Scope constraints
+The user project does not contain the full upstream driver source. CI checks out the pinned upstream repository, applies guarded changes and builds/tests selected components. The experimental repository now contains an isolated C backend-contract prototype under `core/`; it is not integrated into the production Metal plugin.
 
-Focus on user-space components and the Ampere/GA107 execution path:
+## Verified project work already committed
 
-1. AIR-to-SPIR-V translation and translation/cache behavior.
-2. Metal-to-NVK command submission, resource binding, synchronization, and memory management.
-3. Mesa NVK/NAK compiler behavior for Ampere.
-4. Shader compilation, pipeline creation, and pretranslation scheduling.
+1. Added a modular rebuild architecture plan with staged milestones and language decisions.
+2. Added a deep source audit of the pinned NullMoth 3.3 architecture, code boundaries, file sizes, call paths, license/provenance concerns and GA107 validation limits.
+3. Added `core/include/nvmtl_backend.h`: experimental C ABI v1 with opaque device, queue, buffer, image and submission handles; versioned descriptors; status codes; and a backend operation table.
+4. Added `core/tests/test_backend_contract.c`: deterministic fake backend tests for ABI validation, capabilities fixture, buffer/image creation and destruction, queue submission, completion and error reporting.
+5. Added `core/README.md` to state clearly that this is a contract prototype, not a real GPU backend.
+6. Updated the Ubuntu portable CI job to compile/run the new contract test with strict warnings.
+7. Local test results after adding image resources: GCC and Clang strict builds passed; AddressSanitizer and UndefinedBehaviorSanitizer runs passed. Each printed `backend contract: PASS`.
+8. GitHub Actions run #54: the portable-tests job passed, including the new contract test. At the last inspection, macOS component-build and macOS host-test jobs were still queued. Do not report the entire workflow as passed until verified.
 
-Do not change NVIDIA kernel modules/kexts, GSP firmware, low-level RM code, OpenCore, or unrelated installer components as part of performance experiments. Avoid global experimental compiler flags. Do not change multiple optimization variables in one patch.
+## Deep source findings
 
-## Existing findings to verify independently
+Pinned upstream file sizes and SHA values are recorded in `docs/DEEP-SOURCE-AUDIT-2026-12.md`. Main findings:
+- `plugin/nvmtl_vk.c` is a very large Vulkan/NVK backend translation unit (~820 KB).
+- `plugin/NVMTLObjects.m` (~643 KB), `NVMTLDevice.m` (~228 KB) and `NVMTLLibraryLoad.m` (~233 KB) hold tightly coupled Metal object/resource, device and translation/cache logic.
+- `NVMTLEventSync.m` owns queue reservations, submission lifecycle, completion and IOSurface/WindowServer ordering.
+- `NVMTLObjects.h` embeds concrete backend structures such as `nvk_buffer` and `nvk_image` directly in Metal objects; this is a key extraction hazard.
+- `NVMTLDevice.m` creates Metal command queues through `nvmtl_vk_init` and `nvmtl_vk_queue_create`; resource allocation also enters the backend here.
+- `NVMTLEventSync.m` begins backend submissions and retires in-flight work only after completion.
+- `NVMTLLibraryLoad.m` owns the AIR-to-SPIR-V integration, cache and pretranslation path.
+- Translator is Rust edition 2021, minimum Rust 1.87, with a substantial test/fixture suite and an owned SPIR-V pipeline. Preserve it initially; do not rewrite it for language preference.
+- Translator fork note says LGPL-3.0-or-later and does not record its exact originating upstream commit. Resolve provenance.
+- Main plugin source declares PolyForm Noncommercial 1.0.0. Maintain per-component license records and do not assume commercial redistribution rights.
+- Upstream's README says Turing+ is intended but most testing is on RTX 5060. RTX 3050 GA107 is not thereby physically validated.
 
-1. The 3.2-to-3.3 comparison is one release commit. The 3.3 changelog does not document a measured RTX 30/Ampere Metal/NVK performance improvement. Do not recommend 3.3 as a proven speed upgrade.
-2. Upstream's card-support matrix lists Ampere/RTX 30 but says physical validation is pending. Treat RTX 3050 support as unvalidated until tested on this exact card.
-3. `plugin/nvmtl_pretranslate.h` implements single-flight duplicate avoidance and a worker pool capped at 1–4 workers (default 2 in the caller).
-4. `plugin/NVMTLLibraryLoad.m` submits one job for each eligible function entry point when `NVMTL_PRETRANSLATE=1`. The worker count is bounded, but the inspected queue has no explicit maximum queue depth. Jobs retain references to the library and function name. Determine whether this can cause real memory/latency pressure in realistic workloads before proposing a queue cap; a cap could also starve useful pretranslation.
-5. `tools/test_pretranslate.c` is a portable concurrency test using a stub translator. Its documented build command is:
-   ```sh
-   cc -O1 -pthread -I plugin tools/test_pretranslate.c -o /tmp/test_pretranslate && /tmp/test_pretranslate
-   ```
-   It checks single-flight behavior, failures, and worker-count limits, but does not test Metal, NVK, GPU correctness, or real shader performance.
-6. Existing persistent shader cache has integrity checks and atomic temp+rename writes; do not duplicate it.
-7. Existing NAK patch notes in `nvk/speed267/README.md` include shared-memory cap, u2f magic, prepass scheduling, pin-uniform pointers, predicated loads, weak stores, and small-array-to-register changes. Measurements are not RTX 3050 proof. Audit applicability to Ampere and correctness implications individually.
-8. Upstream license is PolyForm Noncommercial 1.0.0 with NullMoth copyright/notice requirements. Preserve all notices and do not propose commercial redistribution.
+## Current backend contract status
 
-## Required review tasks
+The new ABI is intentionally not wired into the plugin yet. It is a seam for a future compatibility adapter:
+- opaque handles keep Objective-C/Vulkan structs out of the new boundary;
+- explicit status values avoid silently converting unsupported operations to success;
+- submit payload is consumed before return; GPU completion is a separate operation;
+- the fake backend is only a call/lifetime fixture and its RTX 3050 PCI ID / 6 GB values are test data, not a hardware query.
 
-A. Clone/read the exact upstream 3.2 baseline and 3.3 head. Identify all changes between them relevant to the user-space Metal/NVK path. Explain why each relevant change is or is not useful for GA107. Ignore unrelated platform support unless it affects shared components.
+Before production integration, add asynchronous completion and destruction-order tests, then implement an NVK adapter and differential tests against the pinned upstream backend. Do not imply that the fake backend executes GPU commands.
 
-B. Trace the complete pretranslation lifecycle:
-- call sites and activation conditions;
-- queue data structure, ownership, memory lifetime and drain/shutdown behavior;
-- library/function retain/release balance;
-- behavior when submission fails;
-- interaction with synchronous pipeline requests and single-flight;
-- whether the unbounded queue is a demonstrated issue or merely theoretical.
-Propose a bounded/adaptive design only if supported by evidence, including starvation/backpressure behavior and tests.
+## Architecture decisions
 
-C. Audit existing NAK patches for NVIDIA Ampere/GA107 specifically. For each candidate, report source location, required compiler/Mesa version, hardware assumptions, correctness risks, expected workload relevance, and a test that could falsify the expected benefit. Do not transplant patches measured only on Apple/GB7 proxies as if they were GA107 results.
+1. Build a narrow Metal-facing frontend progressively; preserve Apple's required Objective-C/ABI integration.
+2. Introduce an opaque, versioned backend contract; use an adapter to current NVK first.
+3. Keep Mesa/NVK/NAK pinned and reuse them initially.
+4. Keep the Rust AIR-to-SPIR-V translator initially; instrument and test it independently.
+5. Keep NVIDIA kernel modules, kexts, GSP firmware and EFI/OpenCore untouched in this phase.
+6. Add image/resource and command submission extraction only after explicit ownership, lifetime, synchronization and completion contracts exist.
+7. RT, Tensor/NGX/DLSS, NVENC/NVDEC and other optional features remain off/unclaimed until measured and verified on this exact GA107.
 
-D. Identify the top three measurable bottlenecks in the user-space path and the minimum instrumentation needed to distinguish translation time, pipeline creation, queue wait, command submission, synchronization, memory copies, and GPU execution. Avoid high-overhead logging in hot paths.
+## Next engineering work for Claude
 
-E. Recommend one first patch only. It must be small, isolated, reversible, and testable. If there is insufficient evidence for a code patch, explicitly recommend instrumentation/baseline work instead.
+1. Review the ABI and test carefully; identify missing lifecycle, concurrency, alignment, format, error and ABI-versioning cases.
+2. Extend the fake backend with asynchronous submissions, device-loss simulation, timeout behavior and invalid/double-destroy tests.
+3. Add a contract test for cross-queue ordering and explicit resource retention until submission completion.
+4. Design the NVK compatibility adapter without changing behavior; map current `nvmtl_vk.h` calls to opaque handles.
+5. Only then move one resource family behind the adapter, starting with buffers, then images, then submission.
+6. Keep the existing translator test suite intact and add differential fixtures only for observed failures or measurable bottlenecks.
+7. Add a source manifest with pinned path, blob SHA, size, license and provenance for every external component used by CI.
+8. Re-run CI and clearly separate portable tests, macOS host tests, component builds and physical RTX 3050 tests.
 
-## Required deliverables
+## Required validation and safety
 
-1. Findings with exact file paths and line references from the checked-out upstream revision.
-2. A ranked optimization table: hypothesis, evidence, expected benefit, risk, GA107 relevance, validation method.
-3. One recommended first change, or a clear explanation why no code change is justified yet.
-4. A patch diff only if the evidence supports it; do not edit source code just to produce activity.
-5. Portable tests and macOS/RTX 3050 hardware tests, clearly separated.
-6. Rollback instructions.
-7. A short list of exact logs/metrics the user should capture on their machine.
-
-## Hard rules
-
-- Never claim a speedup without before/after measurements on this RTX 3050 under the same macOS build, workload, settings, and thermal conditions.
-- Never claim physical Ampere validation based solely on PCI enumeration or Metal device visibility.
-- Never change kext/RM/GSP/OpenCore layers.
-- Never overwrite or merge into `main`.
-- Do not silently change the user's installed 3.2 driver.
-- Preserve upstream license/attribution.
-- Separate verified facts, hypotheses, and recommendations.
+- No performance claims without repeatable before/after measurements on the exact RTX 3050 under the same macOS build, workload, resolution, cache state and thermal conditions.
+- No inference of acceleration from Metal device visibility, PCI enumeration or successful compilation.
+- No kernel, RM, kext, GSP firmware, BIOS, EFI/OpenCore, voltage, clock or power-limit changes in this phase.
+- Do not overwrite or merge into `main`; preserve the working branch.
+- Do not change the user's installed system or produce an installable package until physical GA107 validation and recovery procedures are established.
+- Preserve all upstream licenses and notices.
+- Distinguish verified facts, hypotheses and recommendations in every report.
