@@ -24,6 +24,8 @@ jobs:
         run: |
           git -C upstream apply --check "$GITHUB_WORKSPACE/patches/0001-bound-pretranslate-queue.patch"
           git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-bound-pretranslate-queue.patch"
+          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/0002-singleflight-oom-fallback.patch"
+          git -C upstream apply "$GITHUB_WORKSPACE/patches/0002-singleflight-oom-fallback.patch"
 
       - name: Run portable pretranslation tests
         working-directory: upstream
