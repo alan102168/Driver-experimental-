@@ -54,6 +54,6 @@ is not modified.
 +    p3.tail = NULL; p3.queued = 0;
 +    pthread_cond_destroy(&p3.work); pthread_cond_destroy(&p3.idle);
 +    pthread_mutex_destroy(&p3.mu);
-     printf("%s (%d failed)\\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);
+     printf("%s (%d failed)\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);
      return fails != 0;
  }
