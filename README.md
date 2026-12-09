@@ -19,6 +19,8 @@ PCI ID `10DE:2584`) e no Ryzen 7 5700.
   framing, limites aritméticos e campos reservados; ainda sem execução GPU.
 - Protótipo de lifetime de recursos com retenção transacional, rollback e
   destruição adiada até a conclusão das submissões; ainda sem GPU real.
+- Ponte experimental entre command stream e lifetime: valida IDs e intervalos,
+  retém referências por submissão e libera após conclusão reportada pelo backend.
 - Fake backend com testes de submissão assíncrona, timeout, conclusão ordenada,
   perda simulada do dispositivo e ciclo de vida de recursos.
 - CI para testes portáveis, sanitizers, testes host macOS e build de componentes
@@ -34,6 +36,7 @@ PCI ID `10DE:2584`) e no Ryzen 7 5700.
 - [Limites de extração do adaptador NVK](docs/NVK-ADAPTER-BOUNDARY-2026-12.md)
 - [Protótipo de command stream tipado](docs/TYPED-COMMAND-STREAM-PROTOTYPE-2026-12.md)
 - [Protótipo de lifetime de recursos](docs/RESOURCE-LIFETIME-PROTOTYPE-2026-12.md)
+- [Ponte submissão/recursos](docs/SUBMISSION-RESOURCE-BRIDGE-2026-12.md)
 - [Contrato e testes do backend](docs/BACKEND-CONTRACT-TESTS-2026-12.md)
 - [Manifesto de proveniência](docs/SOURCE-PROVENANCE-MANIFEST-2026-12.md)
 - [Brief técnico para revisão externa](docs/CLAUDE-REVIEW-BRIEF.md)
