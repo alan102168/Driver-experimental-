@@ -14,7 +14,7 @@ is not modified.
 
 --- a/plugin/nvmtl_pretranslate.h
 +++ b/plugin/nvmtl_pretranslate.h
-@@ -92,4 +92,5 @@
+@@ -92,5 +92,6 @@
  /* ---- the bounded pool ---- */
  typedef struct nvmtl_job { void (*fn)(void *); void *ctx; struct nvmtl_job *next; } nvmtl_job;
 +#define NVMTL_POOL_MAX_QUEUED 128
