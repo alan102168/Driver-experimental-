@@ -37,11 +37,12 @@ once("plugin/nvmtl_shared_wc.h",
 "    return remaining < NVMTL_SWC_PAGE ? s->size : lo + NVMTL_SWC_PAGE;\n")
 once("tools/test_shared_wc.c",
 '    ARM("a buffer of ten and a bit pages has eleven page hashes", nvmtl_swc_init(&s, N) == 0 && s.pages == 11);\n',
-'    ARM("the final valid page ends at the buffer size", nvmtl_swc_page_end(&s, s.pages - 1) == N);\n',
-'    ARM("an out-of-range page index is clamped to the buffer end", nvmtl_swc_page_end(&s, s.pages) == N);\n',
 '    ARM("a buffer of ten and a bit pages has eleven page hashes", nvmtl_swc_init(&s, N) == 0 && s.pages == 11);\n'
+'    ARM("the final valid page ends at the buffer size", nvmtl_swc_page_end(&s, s.pages - 1) == N);\n'
+'    ARM("an out-of-range page index is clamped to the buffer end", nvmtl_swc_page_end(&s, s.pages) == N);\n'
 "    {\n        nvmtl_swc edge = {0};\n        edge.size = SIZE_MAX;\n        edge.pages = 1 + (SIZE_MAX - 1) / NVMTL_SWC_PAGE;\n"
 '        ARM("SIZE_MAX page count is overflow-safe", edge.pages == SIZE_MAX / NVMTL_SWC_PAGE + (SIZE_MAX % NVMTL_SWC_PAGE != 0));\n'
 '        ARM("SIZE_MAX final page end does not wrap", nvmtl_swc_page_end(&edge, edge.pages - 1) == SIZE_MAX);\n'
 "    }\n")
+
 print("Experimental changes applied.")
