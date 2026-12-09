@@ -151,3 +151,16 @@ manually classified call graph. The detailed table and extraction phases are in
 - Do not change the user's installed system or produce an installable package until physical GA107 validation and recovery procedures are established.
 - Preserve all upstream licenses and notices.
 - Distinguish verified facts, hypotheses and recommendations in every report.
+
+## Latest engineering pass — ABI hardening
+
+The fake backend tests now cover sequence-number overflow rejection and prevent
+the fake scheduler from destroying pending submissions. Invalid buffer
+creation and zero-length submit paths verify that output handles remain null.
+Added `core/tests/test_backend_header_cpp.cpp` to check the public ABI header
+from C++17 (standard-layout descriptors/ops and function-pointer declaration).
+CI now builds and runs this C++ smoke test alongside strict C11 and
+AddressSanitizer/UndefinedBehaviorSanitizer tests.
+
+These remain contract tests around a fake backend; they do not represent a
+working NVK adapter or hardware command execution.
