@@ -21,9 +21,7 @@ is not modified.
  typedef struct {
      pthread_mutex_t mu; pthread_cond_t work, idle;
      nvmtl_job *head, *tail; int max, started, running, queued; int background_qos;
-@@ -130,6 +131,14 @@
-     nvmtl_job *j = calloc(1, sizeof *j); if (!j) return -1;
-     j->fn = fn; j->ctx = ctx;
+@@ -132,1 +133,9 @@
      pthread_mutex_lock(&p->mu);
 +    /* Pretranslation is opportunistic: fall back to on-demand compilation
 +       rather than allowing an unbounded waiting backlog. */
@@ -32,9 +30,6 @@ is not modified.
 +        free(j);
 +        return -1;
 +    }
-     if (p->tail) p->tail->next = j; else p->head = j;
-     p->tail = j; p->queued++;
-     if (p->started < p->max) {
 --- a/tools/test_pretranslate.c
 +++ b/tools/test_pretranslate.c
 @@ -84,5 +84,19 @@
