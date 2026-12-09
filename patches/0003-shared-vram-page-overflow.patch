@@ -32,7 +32,7 @@ a buffer of that size.
  }
 --- a/tools/test_shared_wc.c
 +++ b/tools/test_shared_wc.c
-@@ -22,6 +22,13 @@
+@@ -22,6 +22,15 @@
      ARM("a zero-length buffer is refused", nvmtl_swc_init(&s, 0) != 0);
      ARM("a buffer of ten and a bit pages has eleven page hashes", nvmtl_swc_init(&s, N) == 0 && s.pages == 11);
 +    {
