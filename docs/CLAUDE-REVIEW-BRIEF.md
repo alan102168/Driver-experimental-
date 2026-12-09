@@ -31,7 +31,7 @@ The user currently develops on Windows 11. macOS Sequoia 15.8.3 is the intended 
 
 - User project: https://github.com/alan102168/Driver-experimental-
 - Branch: `rtx3050-dev`
-- Latest handoff baseline at this update: `28c4a1e3e85163e0f715d5cd9ab59323db9e622f`
+- Latest handoff baseline at this update: `3c86299017fbcb4aa8da167c58989b1bb0b787d4`
 - Architecture plan: `docs/REBUILD-ARCHITECTURE-PLAN-2026-12.md`
 - Deep source audit: `docs/DEEP-SOURCE-AUDIT-2026-12.md`
 - Audited source/provenance manifest: `docs/SOURCE-PROVENANCE-MANIFEST-2026-12.md`
@@ -49,7 +49,7 @@ The user project does not contain the full upstream driver source. CI checks out
 5. Added `core/README.md` to state clearly that this is a contract prototype, not a real GPU backend.
 6. Updated the Ubuntu portable CI job to compile/run the new contract test with strict warnings.
 7. Local test results after adding image resources: GCC and Clang strict builds passed; AddressSanitizer and UndefinedBehaviorSanitizer runs passed. Each printed `backend contract: PASS`.
-8. GitHub Actions run #54: the portable-tests job passed, including the new contract test. At the last inspection, macOS component-build and macOS host-test jobs were still queued. Do not report the entire workflow as passed until verified.
+8. GitHub Actions run #60 on the latest handoff baseline: portable-tests passed, including the new contract test. At the last inspection, macOS component-build and macOS host-test jobs were still queued. Do not report the entire workflow as passed until verified.
 
 ## Deep source findings
 
