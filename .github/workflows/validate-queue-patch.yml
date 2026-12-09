@@ -26,12 +26,20 @@ jobs:
           git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-bound-pretranslate-queue.patch"
           git -C upstream apply --check "$GITHUB_WORKSPACE/patches/0002-singleflight-oom-fallback.patch"
           git -C upstream apply "$GITHUB_WORKSPACE/patches/0002-singleflight-oom-fallback.patch"
+          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/0003-shared-vram-page-overflow.patch"
+          git -C upstream apply "$GITHUB_WORKSPACE/patches/0003-shared-vram-page-overflow.patch"
 
       - name: Run portable pretranslation tests
         working-directory: upstream
         run: |
           cc -O1 -pthread -I plugin tools/test_pretranslate.c -o /tmp/test_pretranslate
           /tmp/test_pretranslate
+
+      - name: Run shared-VRAM coherency tests
+        working-directory: upstream
+        run: |
+          cc -std=c11 -Wall -Wextra -I plugin tools/test_shared_wc.c -o /tmp/test_shared_wc
+          /tmp/test_shared_wc
 
       - name: Run portable cache-file tests
         working-directory: upstream
