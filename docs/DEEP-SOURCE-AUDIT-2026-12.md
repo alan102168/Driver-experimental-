@@ -155,3 +155,17 @@ The first extraction seam has now been added under `core/`:
 The test was compiled locally with GCC and Clang using `-std=c11 -Wall -Wextra -Werror -pedantic`, then rerun with AddressSanitizer and UndefinedBehaviorSanitizer; all four runs printed `backend contract: PASS`. The strict GCC compile/run is now part of the Ubuntu portable-tests CI job; run #54's portable-tests job passed, including this new step.
 
 This is deliberately only a contract/fake-backend prototype. It is not linked into the Metal plugin, does not call NVK, and does not demonstrate physical GPU acceleration. The fake backend's RTX 3050 PCI identity and 6 GiB value are fixture data only. Before production use, add asynchronous completion/lifetime tests, a real NVK adapter, and differential tests against the pinned upstream implementation.
+
+
+## Focused call-flow trace
+
+The source-level call path was traced at the pinned upstream SHA:
+
+- `NVMTLDevice.m` line 1077 implements `newCommandQueue`; `newCommandQueueWithMaxCommandBufferCount:` calls `nvmtl_vk_init`, allocates an `NVMTLCommandQueue`, and calls `nvmtl_vk_queue_create` (lines 1078–1084).
+- `NVMTLDevice.m` line 1116 begins `newBufferWithLength:options:`; it decides storage mode and whether to use a host-visible or shared-VRAM working-copy path before backend allocation.
+- `NVMTLObjects.h` embeds concrete Vulkan/NVK buffer and image state in the Metal resource objects. `NVMTLObjects.m` contains the `NVMTLBuffer` and `NVMTLTexture` implementations (lines 1054 and 1484).
+- `NVMTLEventSync.m` line 679 calls `nvmtl_vk_submit_begin` for a submission part and later uses `nvmtl_vk_submit_finish` from its completion helper (line 35). It also owns pending IOSurface write tracking and WindowServer completion behavior.
+- `NVMTLLibraryLoad.m` line 1203 is the `nvmtl_compile_library_entry` entry point. It validates input/readiness, checks for already-emitted SPIR-V, and uses a cache before invoking the translator. The same file declares dynamically loaded translator entry points and includes the pretranslation pool header.
+- `NVMTLDevice.m` line 2823 answers Metal ray-tracing capability queries from `nvmtl_vk_rt_available()`. This query path alone does not establish physical RT correctness or GA107 support; hardware validation remains mandatory.
+
+This confirms the first extraction points: device/queue and resource creation in the Metal frontend; a C backend seam in `nvmtl_vk.h`; submission ownership in EventSync; and a translator service boundary in LibraryLoad. The new `core/` ABI is intentionally not yet connected to any of these paths.
