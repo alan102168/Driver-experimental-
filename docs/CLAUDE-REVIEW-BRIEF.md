@@ -173,3 +173,26 @@ or output pointer, and `maxr < 1` return `-1` before touching the state or
 output. This closes an edge case where the first-upload path wrote `out[0]`
 even when the caller provided zero output slots. The upstream portable test
 suite is extended with zero-capacity, null-output and null-host checks.
+
+
+## Engineering update — typed command stream prototype
+
+A separate additive prototype now exists in
+`core/include/nvmtl_command_stream.h`. It defines a little-endian, explicitly
+sized stream header and two typed records (buffer fill and buffer copy), with
+strict framing, exact-length, command-count, reserved-bit, resource-ID and
+64-bit range-overflow validation. The parser reads bytes explicitly rather
+than casting untrusted data to potentially unaligned structs.
+
+Tests in `core/tests/test_command_stream.c` cover valid fill/copy records,
+null/short input, length/count mismatch, unknown opcodes, reserved fields,
+zero resource IDs and overflow. CI compiles and runs the test under strict
+C11 and ASan/UBSan.
+
+This does NOT replace ABI v1, submit GPU commands, validate actual allocation
+sizes, retain resources, synchronize queues, or implement the NVK adapter.
+The accompanying `docs/TYPED-COMMAND-STREAM-PROTOTYPE-2026-12.md` records the
+format and the remaining production contract. The next blocking design is
+resource registration plus submission-retention/deferred-destruction semantics;
+without it, mapping IDs to `nvk_buffer` and issuing fill/copy commands could
+create use-after-free or out-of-bounds GPU work.
