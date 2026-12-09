@@ -13,6 +13,7 @@ extern "C" {
 typedef struct nvmtl_backend_device nvmtl_backend_device;
 typedef struct nvmtl_backend_queue nvmtl_backend_queue;
 typedef struct nvmtl_backend_buffer nvmtl_backend_buffer;
+typedef struct nvmtl_backend_image nvmtl_backend_image;
 typedef struct nvmtl_backend_submission nvmtl_backend_submission;
 
 typedef enum nvmtl_backend_status {
@@ -54,6 +55,17 @@ typedef struct nvmtl_backend_buffer_desc {
  * the payload synchronously during queue_submit; GPU completion is represented
  * separately by the returned submission handle.
  */
+typedef struct nvmtl_backend_image_desc {
+    uint32_t struct_size;
+    uint32_t width;
+    uint32_t height;
+    uint32_t depth;
+    uint32_t mip_levels;
+    uint32_t array_layers;
+    uint32_t format;
+    uint32_t usage_flags;
+} nvmtl_backend_image_desc;
+
 typedef struct nvmtl_backend_ops {
     uint32_t struct_size;
     uint32_t abi_version;
@@ -62,6 +74,8 @@ typedef struct nvmtl_backend_ops {
     nvmtl_backend_status (*device_query_caps)(nvmtl_backend_device *, nvmtl_backend_caps *);
     nvmtl_backend_status (*buffer_create)(nvmtl_backend_device *, const nvmtl_backend_buffer_desc *, nvmtl_backend_buffer **);
     void (*buffer_destroy)(nvmtl_backend_device *, nvmtl_backend_buffer *);
+    nvmtl_backend_status (*image_create)(nvmtl_backend_device *, const nvmtl_backend_image_desc *, nvmtl_backend_image **);
+    void (*image_destroy)(nvmtl_backend_device *, nvmtl_backend_image *);
     nvmtl_backend_status (*queue_create)(nvmtl_backend_device *, nvmtl_backend_queue **);
     void (*queue_destroy)(nvmtl_backend_queue *);
     nvmtl_backend_status (*queue_submit)(nvmtl_backend_queue *, const void *, size_t, nvmtl_backend_submission **);
@@ -77,7 +91,8 @@ nvmtl_backend_validate_ops(const nvmtl_backend_ops *ops)
     if (ops->abi_version != NVMTL_BACKEND_ABI_VERSION) return NVMTL_BACKEND_UNSUPPORTED;
     if (ops->struct_size < sizeof(nvmtl_backend_ops)) return NVMTL_BACKEND_UNSUPPORTED;
     if (!ops->device_create || !ops->device_destroy || !ops->device_query_caps ||
-        !ops->buffer_create || !ops->buffer_destroy || !ops->queue_create ||
+        !ops->buffer_create || !ops->buffer_destroy || !ops->image_create ||
+        !ops->image_destroy || !ops->queue_create ||
         !ops->queue_destroy || !ops->queue_submit || !ops->submission_wait ||
         !ops->submission_destroy || !ops->device_last_error)
         return NVMTL_BACKEND_UNSUPPORTED;
