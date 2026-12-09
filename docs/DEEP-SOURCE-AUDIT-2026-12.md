@@ -143,3 +143,15 @@ The adapter must preserve current upstream semantics. It must not invent asynchr
 - No claim that all RTX features are active.
 - No firmware, BIOS, EFI, voltage, clock or power-limit changes.
 - No installable package until exact GA107 hardware validation and recovery procedure are documented.
+
+
+## Addendum — first isolated contract prototype (2026-12-09)
+
+The first extraction seam has now been added under `core/`:
+- `core/include/nvmtl_backend.h`: versioned C ABI v1 with opaque device, queue, buffer and submission handles, status codes, descriptors and an operation table.
+- `core/tests/test_backend_contract.c`: fake backend that exercises interface validation, capability fixture, buffer lifetime, queue submission/completion and error reporting.
+- `core/README.md`: documents scope and non-production status.
+
+The test was compiled locally in the development container with `cc -std=c11 -Wall -Wextra -Werror -pedantic` and printed `backend contract: PASS`. The same compile/run is now part of the Ubuntu portable-tests CI job.
+
+This is deliberately only a contract/fake-backend prototype. It is not linked into the Metal plugin, does not call NVK, and does not demonstrate physical GPU acceleration. The fake backend's RTX 3050 PCI identity and 6 GiB value are fixture data only. Before production use, add asynchronous completion/lifetime tests, a real NVK adapter, and differential tests against the pinned upstream implementation.
