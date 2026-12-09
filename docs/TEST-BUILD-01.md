@@ -7,6 +7,7 @@ Este patch é baseado exatamente no upstream NullMoth Driver 3.3 (`8e5351e1367fa
 - A compilação normal, quando o aplicativo pede um shader, continua pelo caminho existente.
 - Não altera kexts, firmware GSP, RM, NVK/NAK, nem cache persistente.
 - Um segundo patch evita crash se a alocação do registro de single-flight falhar sob pressão de memória; nesse caso raro, a tradução prossegue sem deduplicação.
+- Um terceiro patch corrige o cálculo do número de páginas e do limite da última página no working copy de VRAM, evitando overflow aritmético para tamanhos extremos.
 
 **Estado:** patch e teste de saturação preparados; ainda não executados/compilados e não validados numa RTX 3050. Não instalar como se fosse uma build pronta.
 
@@ -20,9 +21,10 @@ O código 3.3 usa uma fila FIFO e limita o número de workers, mas não limita e
    `cc -O1 -pthread -I plugin tools/test_cache_file.c -o /tmp/test_cache_file && /tmp/test_cache_file`
 3. O primeiro patch inclui um teste determinístico de saturação: preenche 128 posições sem iniciar workers e verifica que o 129º envio é recusado. Esse teste ainda precisa ser executado localmente.
 4. O segundo patch trata falha de calloc/strdup em single-flight. Ainda falta um teste com alocador de falha injetada; a alteração deve ser revisada antes de integração.
-5. Compilar o pacote completo em macOS com o toolchain exigido pelo upstream.
-6. Instalar apenas em volume de teste com snapshot/backup; verificar aceleração gráfica, resolução, sleep/wake, logs e regressões.
-7. Comparar a mesma cena e a mesma configuração com a build original, repetindo medições.
+5. O terceiro patch inclui teste de fronteira com SIZE_MAX para o cálculo de páginas; o teste portável de shared working copy também precisa passar.
+6. Compilar o pacote completo em macOS com o toolchain exigido pelo upstream.
+7. Instalar apenas em volume de teste com snapshot/backup; verificar aceleração gráfica, resolução, sleep/wake, logs e regressões.
+8. Comparar a mesma cena e a mesma configuração com a build original, repetindo medições.
 
 **Rollback:** remover o patch e reconstruir a versão upstream 3.3 sem alterações. Não substituir o pacote funcional antes de todos os testes.
 
