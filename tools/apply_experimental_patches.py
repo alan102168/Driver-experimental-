@@ -26,12 +26,6 @@ once("tools/test_pretranslate.c",
 "    p3.tail = NULL; p3.queued = 0;\n"
 "    pthread_cond_destroy(&p3.work); pthread_cond_destroy(&p3.idle); pthread_mutex_destroy(&p3.mu);\n"
 '    printf("%s (%d failed)\\n", fails ? "FAILED" : "ALL ARMS HOLD", fails);\n')
-once("plugin/nvmtl_pretranslate.h",
-"        e = calloc(1, sizeof *e); e->key = strdup(key); e->next = s->head; s->head = e;\n",
-"        e = calloc(1, sizeof *e);\n        if (!e) { pthread_mutex_unlock(&s->mu); return -1; }\n"
-"        e->key = strdup(key);\n"
-"        if (!e->key) { free(e); pthread_mutex_unlock(&s->mu); return -1; }\n"
-"        e->next = s->head; s->head = e;\n")
 once("plugin/nvmtl_shared_wc.h",
 "    s->size = size; s->pages = (size + NVMTL_SWC_PAGE - 1) / NVMTL_SWC_PAGE;\n",
 "    s->size = size; s->pages = 1 + (size - 1) / NVMTL_SWC_PAGE;\n")
