@@ -43,6 +43,7 @@ int main(void) {
     assert(nvmtl_resource_find(&registry,101,1) == NULL);
 
     /* Out-of-range buffer must fail before any reference is retained. */
+    assert(nvmtl_resource_register(&registry,101,32) == NVMTL_RESOURCE_OK);
     make_copy(stream,101,202,64);
     ref_count = 77;
     assert(nvmtl_submission_bridge_prepare(&registry,stream,sizeof(stream),
@@ -51,6 +52,7 @@ int main(void) {
     assert(nvmtl_resource_find(&registry,202,0)->submission_refs == 0);
 
     /* Capacity is checked before writing output or retaining anything. */
+    assert(nvmtl_resource_destroy(&registry,101) == NVMTL_RESOURCE_OK);
     assert(nvmtl_resource_register(&registry,101,256) == NVMTL_RESOURCE_OK);
     make_copy(stream,101,202,64);
     assert(nvmtl_submission_bridge_prepare(&registry,stream,sizeof(stream),
