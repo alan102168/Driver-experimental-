@@ -36,6 +36,10 @@ jobs:
         run: |
           cc -O1 -pthread -I plugin tools/test_cache_file.c -o /tmp/test_cache_file
           /tmp/test_cache_file
+      - name: Run experimental backend contract tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -I core/include core/tests/test_backend_contract.c -o /tmp/test_backend_contract
+          /tmp/test_backend_contract
 
   component-build-smoke:
     runs-on: macos-26
