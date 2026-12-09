@@ -96,6 +96,7 @@ jobs:
         working-directory: upstream
         run: |
           set -euo pipefail
+          UPSTREAM="$GITHUB_WORKSPACE/upstream"
           cd "$RUNNER_TEMP"
           curl -L --fail --retry 3 -o nullmoth-nvidia-3.3.tar.gz \
             https://github.com/nullmoth/nvidia-macos-driver/releases/download/v3.3/nullmoth-nvidia-3.3.tar.gz
@@ -172,10 +173,10 @@ jobs:
           EOF
           while IFS= read -r -d '' file; do
             rel="${file#"$pkgroot/"}"
-            bash package/sums_refresh.sh "$pkgroot" "$rel"
+            bash "$UPSTREAM/package/sums_refresh.sh" "$pkgroot" "$rel"
           done < <(find "$bundle" -type f -print0 | sort -z)
-          bash package/sums_refresh.sh "$pkgroot" EXPERIMENTAL-BUILD.txt
-          bash package/check_package.sh "$pkgroot"
+          bash "$UPSTREAM/package/sums_refresh.sh" "$pkgroot" EXPERIMENTAL-BUILD.txt
+          bash "$UPSTREAM/package/check_package.sh" "$pkgroot"
           tar -czf "$RUNNER_TEMP/components/nullmoth-nvidia-3.3-rtx3050-experimental.tar.gz" \
             -C "$(dirname "$pkgroot")" "$(basename "$pkgroot")"
           shasum -a 256 "$RUNNER_TEMP/components/nullmoth-nvidia-3.3-rtx3050-experimental.tar.gz" \
