@@ -23,6 +23,7 @@ PCI ID `10DE:2584`) e no Ryzen 7 5700.
   retém referências por submissão e libera após conclusão reportada pelo backend.
 - Fake backend com testes de submissão assíncrona, timeout, conclusão ordenada,
   perda simulada do dispositivo e ciclo de vida de recursos.
+- Harness de teste local para macOS: compila os testes C/C++ e executa um compute kernel Metal pequeno em cada dispositivo exposto pelo sistema; não instala nem altera o sistema.
 - CI para testes portáveis, sanitizers, testes host macOS e build de componentes
   x86_64 no macOS 26.
 - Auditorias de arquitetura, proveniência, compatibilidade GA107 e plano de
@@ -30,6 +31,7 @@ PCI ID `10DE:2584`) e no Ryzen 7 5700.
 
 ## Documentação
 
+- [Protótipo de teste local macOS/Metal](docs/MACOS-HOST-PROTOTYPE-TEST-2026-12.md)
 - [Plano de reconstrução](docs/REBUILD-ARCHITECTURE-PLAN-2026-12.md)
 - [Auditoria profunda do código](docs/DEEP-SOURCE-AUDIT-2026-12.md)
 - [Mapa de engenharia GA107](docs/GA107-ENGINEERING-MAP-2026-12.md)
