@@ -34,6 +34,7 @@ The user currently develops on Windows 11. macOS Sequoia 15.8.3 is the intended 
 - Latest handoff baseline at this update: `28c4a1e3e85163e0f715d5cd9ab59323db9e622f`
 - Architecture plan: `docs/REBUILD-ARCHITECTURE-PLAN-2026-12.md`
 - Deep source audit: `docs/DEEP-SOURCE-AUDIT-2026-12.md`
+- Audited source/provenance manifest: `docs/SOURCE-PROVENANCE-MANIFEST-2026-12.md`
 - Upstream: https://github.com/nullmoth/nvidia-macos-driver
 - Pinned upstream NullMoth 3.3: `8e5351e1367fa00663312415f3a371cf7aebfa05`
 
