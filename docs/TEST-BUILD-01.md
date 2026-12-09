@@ -1,31 +1,31 @@
-# RTX 3050 — primeiro patch experimental
+# RTX 3050 — primeiro conjunto experimental
 
-Este patch é baseado exatamente no upstream NullMoth Driver 3.3 (`8e5351e1367fa00663312415f3a371cf7aebfa05`) e atua somente na fila de pré-tradução opcional.
+Base: NullMoth Driver 3.3, commit `8e5351e1367fa00663312415f3a371cf7aebfa05`.
 
-- Limita a fila de espera a 128 tarefas.
-- Se a fila estiver cheia, interrompe apenas o pré-aquecimento restante daquela biblioteca.
-- A compilação normal, quando o aplicativo pede um shader, continua pelo caminho existente.
-- Não altera kexts, firmware GSP, RM, NVK/NAK, nem cache persistente.
-- Um segundo patch evita crash se a alocação do registro de single-flight falhar sob pressão de memória; nesse caso raro, a tradução prossegue sem deduplicação.
-- Um terceiro patch corrige o cálculo do número de páginas e do limite da última página no working copy de VRAM, evitando overflow aritmético para tamanhos extremos.
+## Alterações experimentais
 
-**Estado:** patch e teste de saturação preparados; ainda não executados/compilados e não validados numa RTX 3050. Não instalar como se fosse uma build pronta.
+- Fila opcional de pré-tradução limitada a 128 tarefas aguardando.
+- Se a fila estiver cheia, somente o restante do pré-aquecimento daquela biblioteca é interrompido; a compilação sob demanda continua pelo caminho normal.
+- `nvmtl_sf_begin` agora verifica falhas de `calloc` e `strdup`; se o registro single-flight não puder ser alocado, a tradução prossegue sem deduplicação, evitando desreferência nula.
+- Cálculo do número de páginas e do fim da última página no working copy de VRAM endurecido contra overflow.
+- Nenhuma alteração em kexts, firmware GSP, RM ou NVK/NAK nesta etapa.
 
-## Por que testar
-O código 3.3 usa uma fila FIFO e limita o número de workers, mas não limita explicitamente o número de jobs aguardando. O chamador já trata falha no envio liberando as referências retidas e encerrando o pré-aquecimento da biblioteca. Isso permite uma proteção conservadora contra backlog excessivo.
+## Estado de validação
 
-## Validação obrigatória antes de empacotar
-1. Aplicar o patch à árvore upstream 3.3 exata.
-2. Executar os testes portáveis existentes:
-   `cc -O1 -pthread -I plugin tools/test_pretranslate.c -o /tmp/test_pretranslate && /tmp/test_pretranslate`
-   `cc -O1 -pthread -I plugin tools/test_cache_file.c -o /tmp/test_cache_file && /tmp/test_cache_file`
-3. O primeiro patch inclui um teste determinístico de saturação: preenche 128 posições sem iniciar workers e verifica que o 129º envio é recusado. Esse teste ainda precisa ser executado localmente.
-4. O segundo patch trata falha de calloc/strdup em single-flight. Ainda falta um teste com alocador de falha injetada; a alteração deve ser revisada antes de integração.
-5. O terceiro patch inclui teste de fronteira com SIZE_MAX para o cálculo de páginas; o teste portável de shared working copy também precisa passar.
-6. Compilar o pacote completo em macOS com o toolchain exigido pelo upstream.
-7. Instalar apenas em volume de teste com snapshot/backup; verificar aceleração gráfica, resolução, sleep/wake, logs e regressões.
-8. Comparar a mesma cena e a mesma configuração com a build original, repetindo medições.
+**Aprovados:** workflow #19, commit `bba708f7`, executou com sucesso os testes portáveis no Ubuntu:
+- teste de single-flight: 400 funções, sem duplicações no cenário principal;
+- saturação da fila: aceita exatamente 128 tarefas e recusa a 129ª;
+- shared-VRAM: testes de fronteira `SIZE_MAX` aprovados;
+- cache persistente: testes aprovados.
 
-**Rollback:** remover o patch e reconstruir a versão upstream 3.3 sem alterações. Não substituir o pacote funcional antes de todos os testes.
+O workflow #20 adiciona a suíte oficial de testes host do upstream em `macos-15`; sua execução ainda está em andamento neste registro.
+
+**Ainda não validado:** alocador com falha injetada para o caminho de OOM; compilação completa dos binários do driver; execução em macOS Sequoia com RTX 3050 GA107; Metal, aceleração real, estabilidade, sleep/wake e desempenho.
+
+## Limites importantes
+
+Os testes portáveis e host não substituem um teste físico com a RTX 3050. O pipeline de release upstream depende de um Mac de build com Xcode, toolchain x86_64, árvores específicas do Mesa e dos NVIDIA Open GPU Kernel Modules, além dos artefatos de build RM/KMS. O repositório experimental não possui acesso a esse host privado nem aos artefatos já preparados. Portanto, ainda não existe um instalador experimental compilado ou pronto para instalação.
+
+Não substituir a instalação funcional nem alterar o EFI/OpenCore com estes patches. Só preparar uma instalação depois de produzir e verificar um pacote completo, com hash, instruções e caminho de rollback.
 
 Licença e avisos upstream devem ser preservados. NullMoth Driver usa PolyForm Noncommercial 1.0.0; respeite os termos.
