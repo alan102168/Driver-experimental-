@@ -42,18 +42,25 @@ int main(void) {
     assert(nvmtl_submission_bridge_complete(&registry,refs,ref_count) == NVMTL_BRIDGE_OK);
     assert(nvmtl_resource_find(&registry,101,1) == NULL);
 
-    /* Out-of-range buffer must fail before any reference is retained. */
-    assert(nvmtl_resource_register(&registry,101,32) == NVMTL_RESOURCE_OK);
+    /* A late range failure clears IDs decoded earlier in the same stream. */
+    assert(nvmtl_resource_register(&registry,101,256) == NVMTL_RESOURCE_OK);
+    assert(nvmtl_resource_destroy(&registry,202) == NVMTL_RESOURCE_OK);
+    assert(nvmtl_resource_register(&registry,202,32) == NVMTL_RESOURCE_OK);
     make_copy(stream,101,202,64);
+    refs[0] = UINT64_C(0xaaaaaaaaaaaaaaaa);
+    refs[1] = UINT64_C(0xbbbbbbbbbbbbbbbb);
     ref_count = 77;
     assert(nvmtl_submission_bridge_prepare(&registry,stream,sizeof(stream),
         refs,2,&ref_count) == NVMTL_BRIDGE_RESOURCE_ERROR);
     assert(ref_count == 0);
-    assert(nvmtl_resource_find(&registry,202,0)->submission_refs == 0);
+    assert(refs[0] == 0 && refs[1] == 0);
+    assert(nvmtl_resource_find(&registry,101,0)->submission_refs == 0);
 
     /* Capacity is checked before writing output or retaining anything. */
     assert(nvmtl_resource_destroy(&registry,101) == NVMTL_RESOURCE_OK);
+    assert(nvmtl_resource_destroy(&registry,202) == NVMTL_RESOURCE_OK);
     assert(nvmtl_resource_register(&registry,101,256) == NVMTL_RESOURCE_OK);
+    assert(nvmtl_resource_register(&registry,202,256) == NVMTL_RESOURCE_OK);
     make_copy(stream,101,202,64);
     assert(nvmtl_submission_bridge_prepare(&registry,stream,sizeof(stream),
         refs,1,&ref_count) == NVMTL_BRIDGE_CAPACITY);
