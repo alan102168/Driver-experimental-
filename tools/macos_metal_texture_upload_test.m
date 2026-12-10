@@ -135,7 +135,68 @@ int main(void)
                 assert(shader_pixels[p + 3] > 0.995f);
             }
         }
-        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute shader sampling, pixel verification, bad-range rejection)");
+        const char *sampler_msl =
+            "#include <metal_stdlib>\n"
+            "using namespace metal;\n"
+            "kernel void sample_texture_with_sampler(texture2d<float> tex [[texture(0)]], sampler smp [[sampler(0)]], device float4 *out [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) {\n"
+            " if (gid.x < tex.get_width() && gid.y < tex.get_height()) {\n"
+            "  float2 uv = (float2(gid) + 0.5f) / float2(tex.get_width(), tex.get_height());\n"
+            "  out[gid.y * tex.get_width() + gid.x] = tex.sample(smp, uv);\n"
+            " }\n"
+            "}\n";
+        NSError *sampler_error = nil;
+        id<MTLLibrary> sampler_library =
+            [device newLibraryWithSource:[NSString stringWithUTF8String:sampler_msl]
+                                 options:nil
+                                   error:&sampler_error];
+        assert(sampler_library != nil);
+        id<MTLFunction> sampler_fn =
+            [sampler_library newFunctionWithName:@"sample_texture_with_sampler"];
+        assert(sampler_fn != nil);
+        id<MTLComputePipelineState> sampler_pipeline =
+            [device newComputePipelineStateWithFunction:sampler_fn error:&sampler_error];
+        assert(sampler_pipeline != nil);
+        MTLSamplerDescriptor *sampler_descriptor = [[MTLSamplerDescriptor alloc] init];
+        sampler_descriptor.minFilter = MTLSamplerMinMagFilterNearest;
+        sampler_descriptor.magFilter = MTLSamplerMinMagFilterNearest;
+        sampler_descriptor.mipFilter = MTLSamplerMipFilterNotMipmapped;
+        sampler_descriptor.sAddressMode = MTLSamplerAddressModeClampToEdge;
+        sampler_descriptor.tAddressMode = MTLSamplerAddressModeClampToEdge;
+        id<MTLSamplerState> sampler = [device newSamplerStateWithDescriptor:sampler_descriptor];
+        assert(sampler != nil);
+        id<MTLBuffer> sampler_output =
+            [device newBufferWithLength:width * height * sizeof(float) * 4
+                                options:MTLResourceStorageModeShared];
+        assert(sampler_output != nil);
+        id<MTLCommandBuffer> sampler_command = [queue commandBuffer];
+        assert(sampler_command != nil);
+        id<MTLComputeCommandEncoder> sampler_encoder = [sampler_command computeCommandEncoder];
+        assert(sampler_encoder != nil);
+        [sampler_encoder setComputePipelineState:sampler_pipeline];
+        [sampler_encoder setTexture:texture atIndex:0];
+        [sampler_encoder setSamplerState:sampler atIndex:0];
+        [sampler_encoder setBuffer:sampler_output offset:0 atIndex:0];
+        [sampler_encoder dispatchThreads:MTLSizeMake(width, height, 1)
+                   threadsPerThreadgroup:MTLSizeMake(4, 4, 1)];
+        [sampler_encoder endEncoding];
+        [sampler_command commit];
+        [sampler_command waitUntilCompleted];
+        assert(sampler_command.status == MTLCommandBufferStatusCompleted);
+        assert(sampler_command.error == nil);
+        const float *sampled_pixels = (const float *)sampler_output.contents;
+        for (NSUInteger y = 0; y < height; ++y) {
+            for (NSUInteger x = 0; x < width; ++x) {
+                NSUInteger p = (y * width + x) * 4;
+                assert(sampled_pixels[p + 0] > ((float)(x * 40 + 10) / 255.0f) - 0.005f);
+                assert(sampled_pixels[p + 0] < ((float)(x * 40 + 10) / 255.0f) + 0.005f);
+                assert(sampled_pixels[p + 1] > ((float)(y * 50 + 20) / 255.0f) - 0.005f);
+                assert(sampled_pixels[p + 1] < ((float)(y * 50 + 20) / 255.0f) + 0.005f);
+                assert(sampled_pixels[p + 2] > ((float)(x + y) / 255.0f) - 0.005f);
+                assert(sampled_pixels[p + 2] < ((float)(x + y) / 255.0f) + 0.005f);
+                assert(sampled_pixels[p + 3] > 0.995f);
+            }
+        }
+        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute read, normalized sampler read, pixel verification, bad-range rejection)");
     }
     return 0;
 }
