@@ -245,7 +245,84 @@ int main(void)
             assert(linear_pixel[channel] > expected_linear[channel] - 0.005f);
             assert(linear_pixel[channel] < expected_linear[channel] + 0.005f);
         }
-        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute read, nearest sampler, bilinear sampler, pixel verification, bad-range rejection)");
+        const char *address_msl =
+            "#include <metal_stdlib>\n"
+            "using namespace metal;\n"
+            "kernel void sample_address_mode(texture2d<float> tex [[texture(0)]], sampler smp [[sampler(0)]], device float4 *out [[buffer(0)]], uint gid [[thread_position_in_grid]]) {\n"
+            " if (gid == 0) out[0] = tex.sample(smp, float2(-0.125f, 0.125f));\n"
+            "}\n";
+        NSError *address_error = nil;
+        id<MTLLibrary> address_library =
+            [device newLibraryWithSource:[NSString stringWithUTF8String:address_msl]
+                                 options:nil
+                                   error:&address_error];
+        assert(address_library != nil);
+        id<MTLFunction> address_fn = [address_library newFunctionWithName:@"sample_address_mode"];
+        assert(address_fn != nil);
+        id<MTLComputePipelineState> address_pipeline =
+            [device newComputePipelineStateWithFunction:address_fn error:&address_error];
+        assert(address_pipeline != nil);
+        id<MTLBuffer> address_output =
+            [device newBufferWithLength:sizeof(float) * 4 options:MTLResourceStorageModeShared];
+        assert(address_output != nil);
+        MTLSamplerDescriptor *repeat_descriptor = [[MTLSamplerDescriptor alloc] init];
+        repeat_descriptor.minFilter = MTLSamplerMinMagFilterNearest;
+        repeat_descriptor.magFilter = MTLSamplerMinMagFilterNearest;
+        repeat_descriptor.mipFilter = MTLSamplerMipFilterNotMipmapped;
+        repeat_descriptor.sAddressMode = MTLSamplerAddressModeRepeat;
+        repeat_descriptor.tAddressMode = MTLSamplerAddressModeClampToEdge;
+        id<MTLSamplerState> repeat_sampler = [device newSamplerStateWithDescriptor:repeat_descriptor];
+        assert(repeat_sampler != nil);
+        id<MTLCommandBuffer> repeat_command = [queue commandBuffer];
+        assert(repeat_command != nil);
+        id<MTLComputeCommandEncoder> repeat_encoder = [repeat_command computeCommandEncoder];
+        assert(repeat_encoder != nil);
+        [repeat_encoder setComputePipelineState:address_pipeline];
+        [repeat_encoder setTexture:texture atIndex:0];
+        [repeat_encoder setSamplerState:repeat_sampler atIndex:0];
+        [repeat_encoder setBuffer:address_output offset:0 atIndex:0];
+        [repeat_encoder dispatchThreads:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+        [repeat_encoder endEncoding];
+        [repeat_command commit];
+        [repeat_command waitUntilCompleted];
+        assert(repeat_command.status == MTLCommandBufferStatusCompleted);
+        assert(repeat_command.error == nil);
+        const float *repeat_pixel = (const float *)address_output.contents;
+        assert(repeat_pixel[0] > (130.0f / 255.0f) - 0.005f);
+        assert(repeat_pixel[0] < (130.0f / 255.0f) + 0.005f);
+        assert(repeat_pixel[1] > (20.0f / 255.0f) - 0.005f);
+        assert(repeat_pixel[1] < (20.0f / 255.0f) + 0.005f);
+        assert(repeat_pixel[3] > 0.995f);
+
+        MTLSamplerDescriptor *mirror_descriptor = [[MTLSamplerDescriptor alloc] init];
+        mirror_descriptor.minFilter = MTLSamplerMinMagFilterNearest;
+        mirror_descriptor.magFilter = MTLSamplerMinMagFilterNearest;
+        mirror_descriptor.mipFilter = MTLSamplerMipFilterNotMipmapped;
+        mirror_descriptor.sAddressMode = MTLSamplerAddressModeMirrorRepeat;
+        mirror_descriptor.tAddressMode = MTLSamplerAddressModeClampToEdge;
+        id<MTLSamplerState> mirror_sampler = [device newSamplerStateWithDescriptor:mirror_descriptor];
+        assert(mirror_sampler != nil);
+        id<MTLCommandBuffer> mirror_command = [queue commandBuffer];
+        assert(mirror_command != nil);
+        id<MTLComputeCommandEncoder> mirror_encoder = [mirror_command computeCommandEncoder];
+        assert(mirror_encoder != nil);
+        [mirror_encoder setComputePipelineState:address_pipeline];
+        [mirror_encoder setTexture:texture atIndex:0];
+        [mirror_encoder setSamplerState:mirror_sampler atIndex:0];
+        [mirror_encoder setBuffer:address_output offset:0 atIndex:0];
+        [mirror_encoder dispatchThreads:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+        [mirror_encoder endEncoding];
+        [mirror_command commit];
+        [mirror_command waitUntilCompleted];
+        assert(mirror_command.status == MTLCommandBufferStatusCompleted);
+        assert(mirror_command.error == nil);
+        const float *mirror_pixel = (const float *)address_output.contents;
+        assert(mirror_pixel[0] > (10.0f / 255.0f) - 0.005f);
+        assert(mirror_pixel[0] < (10.0f / 255.0f) + 0.005f);
+        assert(mirror_pixel[1] > (20.0f / 255.0f) - 0.005f);
+        assert(mirror_pixel[1] < (20.0f / 255.0f) + 0.005f);
+        assert(mirror_pixel[3] > 0.995f);
+        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute read, nearest and bilinear sampling, repeat and mirror addressing, pixel verification, bad-range rejection)");
     }
     return 0;
 }
