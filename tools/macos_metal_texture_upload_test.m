@@ -94,7 +94,48 @@ int main(void)
         assert(status == NVMTL_METAL_TEXTURE_BAD_RANGE);
         assert(upload == nil);
 
-        puts("metal texture upload: PASS (RGBA8 upload, blit readback, pixel verification, bad-range rejection)");
+        const char *msl =
+            "#include <metal_stdlib>\n"
+            "using namespace metal;\n"
+            "kernel void sample_texture(texture2d<float, access::read> tex [[texture(0)]], device float4 *out [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) {\n"
+            " if (gid.x < tex.get_width() && gid.y < tex.get_height()) out[gid.y * tex.get_width() + gid.x] = tex.read(gid);\n"
+            "}\n";
+        NSError *shader_error = nil;
+        id<MTLLibrary> library = [device newLibraryWithSource:[NSString stringWithUTF8String:msl] options:nil error:&shader_error];
+        assert(library != nil);
+        id<MTLFunction> sample_fn = [library newFunctionWithName:@"sample_texture"];
+        assert(sample_fn != nil);
+        id<MTLComputePipelineState> pipeline = [device newComputePipelineStateWithFunction:sample_fn error:&shader_error];
+        assert(pipeline != nil);
+        id<MTLBuffer> shader_output = [device newBufferWithLength:width * height * sizeof(float) * 4 options:MTLResourceStorageModeShared];
+        assert(shader_output != nil);
+        id<MTLCommandBuffer> compute = [queue commandBuffer];
+        assert(compute != nil);
+        id<MTLComputeCommandEncoder> compute_encoder = [compute computeCommandEncoder];
+        assert(compute_encoder != nil);
+        [compute_encoder setComputePipelineState:pipeline];
+        [compute_encoder setTexture:texture atIndex:0];
+        [compute_encoder setBuffer:shader_output offset:0 atIndex:0];
+        [compute_encoder dispatchThreads:MTLSizeMake(width, height, 1) threadsPerThreadgroup:MTLSizeMake(4, 4, 1)];
+        [compute_encoder endEncoding];
+        [compute commit];
+        [compute waitUntilCompleted];
+        assert(compute.status == MTLCommandBufferStatusCompleted);
+        assert(compute.error == nil);
+        const float *shader_pixels = (const float *)shader_output.contents;
+        for (NSUInteger y = 0; y < height; ++y) {
+            for (NSUInteger x = 0; x < width; ++x) {
+                NSUInteger p = (y * width + x) * 4;
+                assert(shader_pixels[p + 0] > ((float)(x * 40 + 10) / 255.0f) - 0.005f);
+                assert(shader_pixels[p + 0] < ((float)(x * 40 + 10) / 255.0f) + 0.005f);
+                assert(shader_pixels[p + 1] > ((float)(y * 50 + 20) / 255.0f) - 0.005f);
+                assert(shader_pixels[p + 1] < ((float)(y * 50 + 20) / 255.0f) + 0.005f);
+                assert(shader_pixels[p + 2] > ((float)(x + y) / 255.0f) - 0.005f);
+                assert(shader_pixels[p + 2] < ((float)(x + y) / 255.0f) + 0.005f);
+                assert(shader_pixels[p + 3] > 0.995f);
+            }
+        }
+        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute shader sampling, pixel verification, bad-range rejection)");
     }
     return 0;
 }
