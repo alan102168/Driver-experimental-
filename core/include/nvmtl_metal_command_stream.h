@@ -77,7 +77,9 @@ nvmtl_metal_submit_command_stream(
         if (op == NVMTL_CMD_FILL_BUFFER) {
             uint32_t value = nvmtl_cmd_read_u32(bytes + cursor + 32);
             amount = nvmtl_cmd_read_u64(bytes + cursor + 24);
-            if (off_a > (uint64_t)NSUIntegerMax ||
+            if (a.device != queue.device || (off_a & 3u) != 0 ||
+                (amount & 3u) != 0 ||
+                off_a > (uint64_t)NSUIntegerMax ||
                 amount > (uint64_t)NSUIntegerMax ||
                 off_a > (uint64_t)a.length ||
                 amount > (uint64_t)a.length - off_a) {
@@ -97,7 +99,10 @@ nvmtl_metal_submit_command_stream(
                 [encoder endEncoding];
                 return NVMTL_METAL_STREAM_RESOURCE_NOT_FOUND;
             }
-            if (off_a > (uint64_t)NSUIntegerMax ||
+            if (a.device != queue.device || b.device != queue.device ||
+                (off_a & 3u) != 0 || (off_b & 3u) != 0 ||
+                (amount & 3u) != 0 ||
+                off_a > (uint64_t)NSUIntegerMax ||
                 off_b > (uint64_t)NSUIntegerMax ||
                 amount > (uint64_t)NSUIntegerMax ||
                 off_a > (uint64_t)a.length ||
