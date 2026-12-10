@@ -30,15 +30,16 @@ int main(void) {
         id<MTLCommandQueue> queue = [device newCommandQueue];
         if (!queue) fail(@"nao foi possivel criar command queue");
 
-        NSString *shader = @
-        "#include <metal_stdlib>\n"
-        "using namespace metal;\n"
-        "struct VOut { float4 position [[position]]; };\n"
-        "vertex VOut vertex_main(uint vid [[vertex_id]]) {\n"
-        "  constexpr float2 p[3] = { float2(-0.8,-0.8), float2(0.8,-0.8), float2(0.0,0.8) };\n"
-        "  VOut o; o.position = float4(p[vid],0.0,1.0); return o;\n"
-        "}\n"
-        "fragment float4 fragment_main() { return float4(0.1,0.8,0.25,1.0); }\n";
+        const char *shaderSource =
+            "#include <metal_stdlib>\\n"
+            "using namespace metal;\\n"
+            "struct VOut { float4 position [[position]]; };\\n"
+            "vertex VOut vertex_main(uint vid [[vertex_id]]) {\\n"
+            "  constexpr float2 p[3] = { float2(-0.8,-0.8), float2(0.8,-0.8), float2(0.0,0.8) };\\n"
+            "  VOut o; o.position = float4(p[vid],0.0,1.0); return o;\\n"
+            "}\\n"
+            "fragment float4 fragment_main() { return float4(0.1,0.8,0.25,1.0); }\\n";
+        NSString *shader = [NSString stringWithUTF8String:shaderSource];
 
         NSError *error = nil;
         id<MTLLibrary> library = [device newLibraryWithSource:shader options:nil error:&error];
