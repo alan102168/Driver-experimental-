@@ -54,7 +54,7 @@ int main(void){ @autoreleasepool {
  MTLTextureDescriptor *ldrD=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:W height:H mipmapped:NO];ldrD.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;ldrD.storageMode=MTLStorageModeShared;
  MTLTextureDescriptor *depD=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:W height:H mipmapped:NO];depD.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;depD.storageMode=MTLStorageModePrivate;
  MTLTextureDescriptor *shD=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:SW height:SH mipmapped:NO];shD.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;shD.storageMode=MTLStorageModePrivate;
- id<MTLTexture> color=[gpu newTextureWithDescriptor:colorD],*dummy=nil; (void)dummy;
+ id<MTLTexture> color=[gpu newTextureWithDescriptor:colorD];
  id<MTLTexture> depth=[gpu newTextureWithDescriptor:depD],shadow=[gpu newTextureWithDescriptor:shD],bloom=[gpu newTextureWithDescriptor:ldrD],ao=[gpu newTextureWithDescriptor:ldrD],out=[gpu newTextureWithDescriptor:ldrD];
  if(!color||!depth||!shadow||!bloom||!ao||!out)fail(@"render/depth targets indisponiveis");
  MTLRenderPipelineDescriptor *sp=[MTLRenderPipelineDescriptor new];sp.vertexFunction=dv;sp.depthAttachmentPixelFormat=MTLPixelFormatDepth32Float;
