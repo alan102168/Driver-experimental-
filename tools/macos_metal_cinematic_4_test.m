@@ -82,8 +82,10 @@ int main(void) {
 
         const uint32_t widths[] = {640, 1280, 1920, 2560, 3840};
         const uint32_t heights[] = {360, 720, 1080, 1440, 2160};
-        const uint32_t resolutionCount = 5;\n        const uint32_t warmup = 10, frames = 60;
+        const uint32_t resolutionCount = 5;
+        const uint32_t warmup = 10, frames = 60;
         printf("Benchmark offscreen: shader procedural + 24 iteracoes por pixel\n");
+        printf("Resolucao: 360p | 720p | 1080p | 1440p (2K) | 2160p (4K)\n");
         printf("Aquecimento: %u frames | Medicao: %u frames por resolucao\n", warmup, frames);
         printf("Tempo medido inclui envio e espera da GPU; nao equivale a FPS de jogos.\n");
 
