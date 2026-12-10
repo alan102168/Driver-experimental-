@@ -51,6 +51,12 @@ else
 fi
 
 echo
+echo "== Tradução Metal do command stream (fill/copy) =="
+xcrun clang -fobjc-arc -Wall -Wextra -Werror -pedantic -I core/include \\
+  tools/macos_metal_command_stream_test.m -framework Foundation -framework Metal \\
+  -o "$BUILD_DIR/metal-command-stream"
+"$BUILD_DIR/metal-command-stream"
+
 echo "== Teste real de compute via Metal =="
 xcrun clang -fobjc-arc -Wall -Wextra -Werror \
   tools/macos_metal_smoke.m -framework Foundation -framework Metal \
