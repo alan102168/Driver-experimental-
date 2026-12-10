@@ -339,6 +339,13 @@ int main(void)
     ops.submission_destroy(first);
 
     /*
+     * Start a fresh queue sequence for the isolated lifetime test. The earlier
+     * DEVICE_LOST submission intentionally did not advance completed sequence.
+     */
+    queue->submitted = 0;
+    queue->completed = 0;
+
+    /*
      * The typed-stream lifetime bridge holds resources across TIMEOUT and
      * releases them only after backend completion.
      */
@@ -374,7 +381,7 @@ int main(void)
         retained_ids, 2, &lifetime) == NVMTL_BACKEND_INTERNAL_ERROR);
     assert(lifetime.submission == NULL && lifetime.resources_released);
     assert(nvmtl_resource_find(&resource_registry, 404, 0)->submission_refs == 0);
-    queue->submitted = 3;
+    queue->submitted = 1;
     assert(nvmtl_resource_destroy(&resource_registry, 404) == NVMTL_RESOURCE_OK);
 
     /* Invalid typed streams are rejected before backend submission. */
