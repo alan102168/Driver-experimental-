@@ -1,0 +1,26 @@
+# Metal RGBA8 texture upload prototype
+
+This experiment adds a narrow 2D texture upload path using a Metal blit encoder.
+It currently accepts only single-sample `MTLPixelFormatRGBA8Unorm` 2D textures.
+The source is a caller-owned `MTLBuffer`; the caller must keep it alive until
+the returned command buffer completes.
+
+The adapter validates device ownership, texture dimensions, row/image pitches,
+source-buffer bounds, and the supported texture format before committing.
+
+## Run on macOS
+
+```bash
+bash tools/run_macos_metal_texture_upload_test.sh
+```
+
+The test uploads a 4x4 RGBA8 pattern, copies the texture back to a shared buffer,
+and verifies every pixel. It also checks rejection of an invalid source offset.
+
+## Scope
+
+This is a texture transfer primitive, not a complete texture resource manager
+or graphics driver. It does not implement texture allocation policy, mipmaps,
+compressed formats, shader sampling, render pipelines, synchronization between
+queues, presentation, or game compatibility. Confirm the printed Metal device
+name before attributing a result to a particular GPU.
