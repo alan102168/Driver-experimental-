@@ -94,6 +94,37 @@ int main(void)
         assert(status == NVMTL_METAL_TEXTURE_BAD_RANGE);
         assert(upload == nil);
 
+        status = nvmtl_metal_encode_texture_upload(
+            queue, source, 0, 16, image_bytes, texture, width, height, &upload);
+        assert(status == NVMTL_METAL_TEXTURE_BAD_RANGE);
+        assert(upload == nil);
+
+        status = nvmtl_metal_encode_texture_upload(
+            queue, source, 0, row_bytes, image_bytes - 1, texture, width, height, &upload);
+        assert(status == NVMTL_METAL_TEXTURE_BAD_RANGE);
+        assert(upload == nil);
+
+        status = nvmtl_metal_encode_texture_upload(
+            queue, source, 0, row_bytes, image_bytes, texture, width + 1, height, &upload);
+        assert(status == NVMTL_METAL_TEXTURE_BAD_RANGE);
+        assert(upload == nil);
+
+        MTLTextureDescriptor *unsupported_descriptor =
+            [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                                               width:width
+                                                              height:height
+                                                           mipmapped:NO];
+        unsupported_descriptor.storageMode = MTLStorageModeShared;
+        unsupported_descriptor.usage = MTLTextureUsageShaderRead;
+        id<MTLTexture> unsupported_texture =
+            [device newTextureWithDescriptor:unsupported_descriptor];
+        assert(unsupported_texture != nil);
+        status = nvmtl_metal_encode_texture_upload(
+            queue, source, 0, row_bytes, image_bytes, unsupported_texture,
+            width, height, &upload);
+        assert(status == NVMTL_METAL_TEXTURE_UNSUPPORTED_FORMAT);
+        assert(upload == nil);
+
         const char *msl =
             "#include <metal_stdlib>\n"
             "using namespace metal;\n"
@@ -322,7 +353,7 @@ int main(void)
         assert(mirror_pixel[1] > (20.0f / 255.0f) - 0.005f);
         assert(mirror_pixel[1] < (20.0f / 255.0f) + 0.005f);
         assert(mirror_pixel[3] > 0.995f);
-        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute read, nearest and bilinear sampling, repeat and mirror addressing, pixel verification, bad-range rejection)");
+        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute read, nearest and bilinear sampling, repeat and mirror addressing, pixel verification, invalid pitch/dimension/format rejection)");
     }
     return 0;
 }
