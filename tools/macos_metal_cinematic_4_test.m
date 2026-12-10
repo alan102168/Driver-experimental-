@@ -80,14 +80,14 @@ int main(void) {
         id<MTLRenderPipelineState> pipe = [gpu newRenderPipelineStateWithDescriptor:pd error:&err];
         if (!pipe) fail([NSString stringWithFormat:@"pipeline: %@", err]);
 
-        const uint32_t widths[] = {640, 1280, 1920};
-        const uint32_t heights[] = {360, 720, 1080};
-        const uint32_t warmup = 10, frames = 60;
+        const uint32_t widths[] = {640, 1280, 1920, 2560, 3840};
+        const uint32_t heights[] = {360, 720, 1080, 1440, 2160};
+        const uint32_t resolutionCount = 5;\n        const uint32_t warmup = 10, frames = 60;
         printf("Benchmark offscreen: shader procedural + 24 iteracoes por pixel\n");
         printf("Aquecimento: %u frames | Medicao: %u frames por resolucao\n", warmup, frames);
         printf("Tempo medido inclui envio e espera da GPU; nao equivale a FPS de jogos.\n");
 
-        for (int r = 0; r < 3; r++) {
+        for (uint32_t r = 0; r < resolutionCount; r++) {
             uint32_t w = widths[r], h = heights[r];
             MTLTextureDescriptor *td =
                 [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
@@ -124,7 +124,7 @@ int main(void) {
             printf("  pixel central RGBA: %u,%u,%u,%u\n",
                    pixel[0], pixel[1], pixel[2], pixel[3]);
         }
-        printf("\nPASS CINEMATIC 4: benchmark concluido nas tres resolucoes.\n");
+        printf("\nPASS CINEMATIC 4: benchmark concluido nas cinco resolucoes.\n");
         return 0;
     }
 }
