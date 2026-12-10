@@ -80,7 +80,7 @@ nvmtl_submission_bridge_prepare(
             amount = nvmtl_cmd_read_u64(bytes + cursor + 24);
             rs = nvmtl_resource_validate_range(registry, a, off_a, amount);
             if (rs != NVMTL_RESOURCE_OK) {
-                if (out) memset(retained_ids, 0, out * sizeof(*retained_ids));
+                if (needed) memset(retained_ids, 0, needed * sizeof(*retained_ids));
                 return NVMTL_BRIDGE_RESOURCE_ERROR;
             }
             retained_ids[out++] = a;
@@ -90,12 +90,12 @@ nvmtl_submission_bridge_prepare(
             amount = nvmtl_cmd_read_u64(bytes + cursor + 40);
             rs = nvmtl_resource_validate_range(registry, a, off_a, amount);
             if (rs != NVMTL_RESOURCE_OK) {
-                if (out) memset(retained_ids, 0, out * sizeof(*retained_ids));
+                if (needed) memset(retained_ids, 0, needed * sizeof(*retained_ids));
                 return NVMTL_BRIDGE_RESOURCE_ERROR;
             }
             rs = nvmtl_resource_validate_range(registry, b, off_b, amount);
             if (rs != NVMTL_RESOURCE_OK) {
-                if (out) memset(retained_ids, 0, out * sizeof(*retained_ids));
+                if (needed) memset(retained_ids, 0, needed * sizeof(*retained_ids));
                 return NVMTL_BRIDGE_RESOURCE_ERROR;
             }
             retained_ids[out++] = a;
