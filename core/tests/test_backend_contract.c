@@ -362,6 +362,29 @@ int main(void)
     assert(nvmtl_backend_submission_lifetime_destroy(&ops, &lifetime) ==
            NVMTL_BACKEND_OK);
     assert(nvmtl_resource_destroy(&resource_registry, 303) == NVMTL_RESOURCE_OK);
+
+    /* A backend submit failure rolls back retained resource references. */
+    assert(nvmtl_resource_register(&resource_registry, 404, 256) ==
+           NVMTL_RESOURCE_OK);
+    make_fill_stream(typed_stream, 404);
+    queue->submitted = UINT64_MAX;
+    nvmtl_backend_submission_lifetime_init(&lifetime);
+    assert(nvmtl_backend_submit_command_stream(
+        &ops, queue, &resource_registry, typed_stream, sizeof(typed_stream),
+        retained_ids, 2, &lifetime) == NVMTL_BACKEND_INTERNAL_ERROR);
+    assert(lifetime.submission == NULL && lifetime.resources_released);
+    assert(nvmtl_resource_find(&resource_registry, 404, 0)->submission_refs == 0);
+    queue->submitted = 3;
+    assert(nvmtl_resource_destroy(&resource_registry, 404) == NVMTL_RESOURCE_OK);
+
+    /* Invalid typed streams are rejected before backend submission. */
+    typed_stream[0] ^= 0xff;
+    nvmtl_backend_submission_lifetime_init(&lifetime);
+    assert(nvmtl_backend_submit_command_stream(
+        &ops, queue, &resource_registry, typed_stream, sizeof(typed_stream),
+        retained_ids, 2, &lifetime) == NVMTL_BACKEND_INVALID_ARGUMENT);
+    typed_stream[0] ^= 0xff;
+
     ops.queue_destroy(queue);
     ops.image_destroy(dev, image);
     ops.buffer_destroy(dev, buffer);
