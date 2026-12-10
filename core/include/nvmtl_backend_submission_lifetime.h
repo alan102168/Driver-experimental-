@@ -66,8 +66,7 @@ nvmtl_backend_submit_command_stream(
         registry, stream_bytes, stream_size, retained_ids,
         retained_capacity, &retained_count);
     if (bridge_status != NVMTL_BRIDGE_OK)
-        return bridge_status == NVMTL_BRIDGE_INVALID_ARGUMENT
-            ? NVMTL_BACKEND_INVALID_ARGUMENT : NVMTL_BACKEND_UNSUPPORTED;
+        return NVMTL_BACKEND_INVALID_ARGUMENT;
 
     lifetime->registry = registry;
     lifetime->retained_ids = retained_ids;
