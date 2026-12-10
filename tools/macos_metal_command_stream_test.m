@@ -109,7 +109,17 @@ int main(void)
         assert(status == NVMTL_METAL_STREAM_BAD_STREAM);
         assert(command_buffer == nil);
 
-        puts("metal command stream: PASS (validated fill, copy, completion, readback, malformed rejection)");
+        /* A validly framed but unaligned Metal fill must not be committed. */
+        make_stream(stream);
+        put64(stream + 40, 9);
+        command_buffer = nil;
+        status = nvmtl_metal_submit_command_stream(
+            queue, stream, sizeof(stream), resolve_buffer, &resources,
+            &command_buffer);
+        assert(status == NVMTL_METAL_STREAM_BAD_RANGE);
+        assert(command_buffer == nil);
+
+        puts("metal command stream: PASS (fill, copy, completion, readback, malformed and alignment rejection)");
     }
     return 0;
 }
