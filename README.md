@@ -39,6 +39,7 @@ PCI ID `10DE:2584`) e no Ryzen 7 5700.
 - [Protótipo de command stream tipado](docs/TYPED-COMMAND-STREAM-PROTOTYPE-2026-12.md)
 - [Protótipo de lifetime de recursos](docs/RESOURCE-LIFETIME-PROTOTYPE-2026-12.md)
 - [Ponte submissão/recursos](docs/SUBMISSION-RESOURCE-BRIDGE-2026-12.md)
+- [Adaptador inicial Metal para command stream](docs/METAL-COMMAND-STREAM-ADAPTER-2026-12.md)
 - [Contrato e testes do backend](docs/BACKEND-CONTRACT-TESTS-2026-12.md)
 - [Manifesto de proveniência](docs/SOURCE-PROVENANCE-MANIFEST-2026-12.md)
 - [Brief técnico para revisão externa](docs/CLAUDE-REVIEW-BRIEF.md)
@@ -48,7 +49,7 @@ PCI ID `10DE:2584`) e no Ryzen 7 5700.
 - Build bem-sucedido não prova aceleração Metal nem desempenho.
 - Enumerar a GPU ou mostrar um dispositivo Metal não prova que os jogos usam
   aceleração corretamente.
-- O fake backend não executa comandos na GPU.
+- O fake backend não executa comandos na GPU; o adaptador Metal inicial executa somente operações blit de fill/copy e não é um driver completo.
 - Ainda falta validação física na RTX 3050 GA107 exata do projeto, incluindo
   estabilidade, desempenho, suspensão/retomada e recuperação após falhas.
 - DLSS, ray tracing por hardware, CUDA, NVENC/NVDEC e recursos Tensor não são
