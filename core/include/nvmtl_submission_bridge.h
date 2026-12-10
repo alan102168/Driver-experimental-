@@ -107,6 +107,7 @@ nvmtl_submission_bridge_prepare(
     rs = nvmtl_resource_retain_many(registry, retained_ids, out,
                                     retained_count);
     if (rs != NVMTL_RESOURCE_OK) {
+        if (out) memset(retained_ids, 0, out * sizeof(*retained_ids));
         *retained_count = 0;
         return NVMTL_BRIDGE_RESOURCE_ERROR;
     }
