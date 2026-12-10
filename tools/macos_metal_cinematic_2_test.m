@@ -82,7 +82,7 @@ int main(void) {
       al[k]=ck?95:45;al[k+1]=ck?126:78;al[k+2]=ck?58:35;al[k+3]=255;
       nm[k]=128+(int)(18.0*sin(x*0.35));nm[k+1]=128+(int)(18.0*cos(y*0.31));nm[k+2]=250;nm[k+3]=255;}
     MTLTextureDescriptor *td=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:64 height:64 mipmapped:NO];td.usage=MTLTextureUsageShaderRead;td.storageMode=MTLStorageModeShared;
-    id<MTLTexture> tex=[gpu newTextureWithDescriptor:td], *normal=[gpu newTextureWithDescriptor:td];
+    id<MTLTexture> tex=[gpu newTextureWithDescriptor:td];\n    id<MTLTexture> normal=[gpu newTextureWithDescriptor:td];
     if(!tex||!normal) die(@"texturas de material");
     [tex replaceRegion:MTLRegionMake2D(0,0,64,64) mipmapLevel:0 withBytes:al bytesPerRow:256];
     [normal replaceRegion:MTLRegionMake2D(0,0,64,64) mipmapLevel:0 withBytes:nm bytesPerRow:256];
@@ -92,7 +92,7 @@ int main(void) {
     const NSUInteger W=256,H=256;
     MTLTextureDescriptor *hd=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float width:W height:H mipmapped:NO];hd.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;hd.storageMode=MTLStorageModeShared;
     MTLTextureDescriptor *ld=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:W height:H mipmapped:NO];ld.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;ld.storageMode=MTLStorageModeShared;
-    id<MTLTexture> hdr=[gpu newTextureWithDescriptor:hd], *bright=[gpu newTextureWithDescriptor:ld], *out=[gpu newTextureWithDescriptor:ld];
+    id<MTLTexture> hdr=[gpu newTextureWithDescriptor:hd];\n    id<MTLTexture> bright=[gpu newTextureWithDescriptor:ld];\n    id<MTLTexture> out=[gpu newTextureWithDescriptor:ld];
     if(!hdr||!bright||!out)die(@"render targets HDR/LDR");
     MTLRenderPipelineDescriptor *sp=[MTLRenderPipelineDescriptor new];sp.vertexFunction=sv;sp.fragmentFunction=sf;sp.colorAttachments[0].pixelFormat=MTLPixelFormatRGBA16Float;
     id<MTLRenderPipelineState> scenePipe=[gpu newRenderPipelineStateWithDescriptor:sp error:&err];if(!scenePipe)die([NSString stringWithFormat:@"scene pipeline: %@",err]);
