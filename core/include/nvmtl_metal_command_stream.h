@@ -40,7 +40,7 @@ nvmtl_metal_submit_command_stream(
     size_t stream_size,
     nvmtl_metal_buffer_resolver resolver,
     void * _Nullable resolver_context,
-    id<MTLCommandBuffer> __strong * _Nullable out_command_buffer)
+    id<MTLCommandBuffer> _Nullable __strong * _Nullable out_command_buffer)
 {
     const uint8_t *bytes = (const uint8_t *)stream_bytes;
     size_t cursor = NVMTL_CMD_STREAM_HEADER_SIZE;
