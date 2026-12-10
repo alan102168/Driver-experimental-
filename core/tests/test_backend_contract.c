@@ -1,4 +1,5 @@
 #include "nvmtl_backend.h"
+#include "nvmtl_backend_submission_lifetime.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -191,6 +192,43 @@ f_error(nvmtl_backend_device *d, char *out, size_t n)
     return NVMTL_BACKEND_OK;
 }
 
+
+static void put16le(unsigned char *p, uint16_t v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+}
+
+static void put32le(unsigned char *p, uint32_t v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+    p[2] = (unsigned char)(v >> 16);
+    p[3] = (unsigned char)(v >> 24);
+}
+
+static void put64le(unsigned char *p, uint64_t v)
+{
+    put32le(p, (uint32_t)v);
+    put32le(p + 4, (uint32_t)(v >> 32));
+}
+
+static void make_fill_stream(unsigned char bytes[64], uint64_t id)
+{
+    memset(bytes, 0, 64);
+    put32le(bytes, NVMTL_CMD_STREAM_MAGIC);
+    put16le(bytes + 4, NVMTL_CMD_STREAM_VERSION);
+    put16le(bytes + 6, NVMTL_CMD_STREAM_HEADER_SIZE);
+    put32le(bytes + 8, 64);
+    put32le(bytes + 12, 1);
+    put16le(bytes + 24, NVMTL_CMD_FILL_BUFFER);
+    put32le(bytes + 28, NVMTL_CMD_FILL_BUFFER_SIZE);
+    put64le(bytes + 32, id);
+    put64le(bytes + 40, 8);
+    put64le(bytes + 48, 16);
+    put32le(bytes + 56, 0x5a);
+}
+
 int main(void)
 {
     nvmtl_backend_ops ops = {
@@ -217,6 +255,12 @@ int main(void)
     nvmtl_backend_submission *lost = NULL;
     const unsigned char command[] = { 0x4e, 0x56, 0x4b, 0x31 };
     char error[32];
+    nvmtl_resource_entry resource_slots[2];
+    nvmtl_resource_registry resource_registry;
+    nvmtl_backend_submission_lifetime lifetime;
+    unsigned char typed_stream[64];
+    uint64_t retained_ids[2] = {0, 0};
+
 
     assert(nvmtl_backend_validate_ops(&ops) == NVMTL_BACKEND_OK);
     assert(nvmtl_backend_validate_ops(NULL) == NVMTL_BACKEND_INVALID_ARGUMENT);
@@ -293,10 +337,35 @@ int main(void)
     ops.submission_destroy(lost);
     ops.submission_destroy(second);
     ops.submission_destroy(first);
+
+    /*
+     * The typed-stream lifetime bridge holds resources across TIMEOUT and
+     * releases them only after backend completion.
+     */
+    nvmtl_resource_registry_init(&resource_registry, resource_slots, 2);
+    assert(nvmtl_resource_register(&resource_registry, 303, 256) ==
+           NVMTL_RESOURCE_OK);
+    make_fill_stream(typed_stream, 303);
+    nvmtl_backend_submission_lifetime_init(&lifetime);
+    assert(nvmtl_backend_submit_command_stream(
+        &ops, queue, &resource_registry, typed_stream, sizeof(typed_stream),
+        retained_ids, 2, &lifetime) == NVMTL_BACKEND_OK);
+    assert(lifetime.submission != NULL && lifetime.retained_count == 1);
+    assert(nvmtl_resource_find(&resource_registry, 303, 0)->submission_refs == 1);
+    assert(nvmtl_backend_submission_lifetime_wait(&ops, &lifetime, 0) ==
+           NVMTL_BACKEND_TIMEOUT);
+    assert(nvmtl_resource_find(&resource_registry, 303, 0)->submission_refs == 1);
+    ((nvmtl_backend_submission *)lifetime.submission)->state = FAKE_COMPLETE;
+    assert(nvmtl_backend_submission_lifetime_wait(
+        &ops, &lifetime, 1000000) == NVMTL_BACKEND_OK);
+    assert(nvmtl_resource_find(&resource_registry, 303, 0)->submission_refs == 0);
+    assert(nvmtl_backend_submission_lifetime_destroy(&ops, &lifetime) ==
+           NVMTL_BACKEND_OK);
+    assert(nvmtl_resource_destroy(&resource_registry, 303) == NVMTL_RESOURCE_OK);
     ops.queue_destroy(queue);
     ops.image_destroy(dev, image);
     ops.buffer_destroy(dev, buffer);
     ops.device_destroy(dev);
-    puts("backend contract: PASS (async, ordering, timeout, device-loss, lifetime, overflow)");
+    puts("backend contract: PASS (async, ordering, timeout, device-loss, typed-stream resource lifetime, overflow)");
     return 0;
 }
