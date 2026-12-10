@@ -196,7 +196,56 @@ int main(void)
                 assert(sampled_pixels[p + 3] > 0.995f);
             }
         }
-        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute read, normalized sampler read, pixel verification, bad-range rejection)");
+        const char *linear_msl =
+            "#include <metal_stdlib>\n"
+            "using namespace metal;\n"
+            "kernel void sample_texture_linear(texture2d<float> tex [[texture(0)]], sampler smp [[sampler(0)]], device float4 *out [[buffer(0)]], uint gid [[thread_position_in_grid]]) {\n"
+            " if (gid == 0) out[0] = tex.sample(smp, float2(1.0f / float(tex.get_width()), 1.0f / float(tex.get_height())));\n"
+            "}\n";
+        NSError *linear_error = nil;
+        id<MTLLibrary> linear_library =
+            [device newLibraryWithSource:[NSString stringWithUTF8String:linear_msl]
+                                 options:nil
+                                   error:&linear_error];
+        assert(linear_library != nil);
+        id<MTLFunction> linear_fn = [linear_library newFunctionWithName:@"sample_texture_linear"];
+        assert(linear_fn != nil);
+        id<MTLComputePipelineState> linear_pipeline =
+            [device newComputePipelineStateWithFunction:linear_fn error:&linear_error];
+        assert(linear_pipeline != nil);
+        MTLSamplerDescriptor *linear_descriptor = [[MTLSamplerDescriptor alloc] init];
+        linear_descriptor.minFilter = MTLSamplerMinMagFilterLinear;
+        linear_descriptor.magFilter = MTLSamplerMinMagFilterLinear;
+        linear_descriptor.mipFilter = MTLSamplerMipFilterNotMipmapped;
+        linear_descriptor.sAddressMode = MTLSamplerAddressModeClampToEdge;
+        linear_descriptor.tAddressMode = MTLSamplerAddressModeClampToEdge;
+        id<MTLSamplerState> linear_sampler = [device newSamplerStateWithDescriptor:linear_descriptor];
+        assert(linear_sampler != nil);
+        id<MTLBuffer> linear_output =
+            [device newBufferWithLength:sizeof(float) * 4 options:MTLResourceStorageModeShared];
+        assert(linear_output != nil);
+        id<MTLCommandBuffer> linear_command = [queue commandBuffer];
+        assert(linear_command != nil);
+        id<MTLComputeCommandEncoder> linear_encoder = [linear_command computeCommandEncoder];
+        assert(linear_encoder != nil);
+        [linear_encoder setComputePipelineState:linear_pipeline];
+        [linear_encoder setTexture:texture atIndex:0];
+        [linear_encoder setSamplerState:linear_sampler atIndex:0];
+        [linear_encoder setBuffer:linear_output offset:0 atIndex:0];
+        [linear_encoder dispatchThreads:MTLSizeMake(1, 1, 1)
+                   threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+        [linear_encoder endEncoding];
+        [linear_command commit];
+        [linear_command waitUntilCompleted];
+        assert(linear_command.status == MTLCommandBufferStatusCompleted);
+        assert(linear_command.error == nil);
+        const float *linear_pixel = (const float *)linear_output.contents;
+        const float expected_linear[4] = {30.0f / 255.0f, 45.0f / 255.0f, 1.0f / 255.0f, 1.0f};
+        for (NSUInteger channel = 0; channel < 4; ++channel) {
+            assert(linear_pixel[channel] > expected_linear[channel] - 0.005f);
+            assert(linear_pixel[channel] < expected_linear[channel] + 0.005f);
+        }
+        puts("metal texture upload: PASS (RGBA8 upload, blit readback, compute read, nearest sampler, bilinear sampler, pixel verification, bad-range rejection)");
     }
     return 0;
 }
