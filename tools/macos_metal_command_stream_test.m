@@ -68,6 +68,7 @@ int main(void)
             puts("metal command stream: SKIP (no Metal device)");
             return 0;
         }
+        printf("Metal device: %s\n", device.name.UTF8String);
         id<MTLCommandQueue> queue = [device newCommandQueue];
         assert(queue != nil);
 
