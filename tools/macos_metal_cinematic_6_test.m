@@ -149,7 +149,7 @@ int main(void) {
         NSString *path=[[[NSFileManager defaultManager] currentDirectoryPath] stringByAppendingPathComponent:@"cinematic6_4k.ppm"];
         FILE *file=fopen(path.fileSystemRepresentation,"wb");if(!file)fail(@"nao foi possivel salvar imagem 4K");
         fprintf(file,"P6\n%lu %lu\n255\n",(unsigned long)w,(unsigned long)h);
-        uint8_t *px=raw.mutableBytes;for(size_t i=0;i<(size_t)w*h;i++)fwrite(px+i*4,1,3,file);
+        uint8_t *px=raw.mutableBytes;NSMutableData *rgb=[NSMutableData dataWithLength:(size_t)w*h*3];uint8_t *dst=rgb.mutableBytes;for(size_t i=0;i<(size_t)w*h;i++){dst[i*3]=px[i*4];dst[i*3+1]=px[i*4+1];dst[i*3+2]=px[i*4+2];}fwrite(dst,1,rgb.length,file);
         fclose(file);
         printf("Imagem 4K salva: %s\n",path.UTF8String);
       }
