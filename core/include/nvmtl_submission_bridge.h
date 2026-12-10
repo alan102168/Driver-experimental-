@@ -8,6 +8,7 @@
  */
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include "nvmtl_command_stream.h"
 #include "nvmtl_resource_lifetime.h"
 
@@ -46,6 +47,16 @@ nvmtl_submission_bridge_prepare(
     if (retained_count) *retained_count = 0;
     if (!registry || !stream_bytes || !retained_ids || !retained_count)
         return NVMTL_BRIDGE_INVALID_ARGUMENT;
+    if (retained_capacity > SIZE_MAX / sizeof(*retained_ids))
+        return NVMTL_BRIDGE_INVALID_ARGUMENT;
+
+    /*
+     * Make every failure leave the caller's output array deterministic.
+     * In particular, unused slots must not retain stale IDs from a prior call.
+     */
+    if (retained_capacity)
+        memset(retained_ids, 0, retained_capacity * sizeof(*retained_ids));
+
     if (nvmtl_cmd_stream_validate(stream_bytes, stream_size) !=
         NVMTL_CMD_STREAM_VALID)
         return NVMTL_BRIDGE_BAD_STREAM;
