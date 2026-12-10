@@ -15,7 +15,7 @@ bash tools/run_macos_metal_texture_upload_test.sh
 ```
 
 The test uploads a 4x4 RGBA8 pattern, copies the texture back to a shared buffer,
-and verifies every pixel. It then runs a Metal compute shader that reads the uploaded texture and checks the returned RGBA values. It also checks rejection of an invalid source offset.
+and verifies every pixel. It then runs a Metal compute shader that reads the uploaded texture and checks the returned RGBA values. A second compute kernel uses a normalized Metal sampler with nearest filtering and clamp-to-edge addressing, then verifies the sampled texels. It also checks rejection of an invalid source offset.
 
 ## Scope
 
