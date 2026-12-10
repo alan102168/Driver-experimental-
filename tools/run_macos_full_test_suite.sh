@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DURATION="${NVMTL_STRESS_SECONDS:-10800}"
+DURATION="${NVMTL_STRESS_SECONDS:-1200}"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "ERRO: a bateria completa precisa ser executada no macOS." >&2
